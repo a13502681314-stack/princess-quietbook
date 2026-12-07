@@ -1,10 +1,16 @@
 /* =========================================================
- * quietbook.js — 魔法安静书自动陈列集邮画廊（零拖拽分心版）
- * 每次闯关解锁的新贴纸自动点亮归位，仅作翻页欣赏与集邮激励
+ * quietbook.js — 东方宣纸标本画册安静书（零拖拽自动陈列版）
  * ========================================================= */
 
 window.AppQuietBook = (function () {
   let activeScene = "room";
+
+  const TONE_MAP = {
+    room:   { cls: "tone-room",   color: "妃色 · 萌宠小屋" },
+    cafe:   { cls: "tone-cafe",   color: "暖宣 · 奶茶炸鸡铺" },
+    garden: { cls: "tone-garden", color: "竹青 · 彩虹花园" },
+    study:  { cls: "tone-study",  color: "天缥 · 星光书房" }
+  };
 
   function escapeHtml(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -14,15 +20,16 @@ window.AppQuietBook = (function () {
     const st = window.AppStore.getState();
     const scenes = window.APP_DATA.scenes;
     const sceneObj = scenes.find(s => s.id === activeScene) || scenes[0];
+    const tone = TONE_MAP[sceneObj.id] || TONE_MAP.room;
     const sceneStickers = window.APP_DATA.stickers.filter(s => s.scene === activeScene);
     const sceneUnlocked = sceneStickers.filter(s => !!st.unlockedStickers[s.id]).length;
     const totalUnlocked = window.APP_DATA.stickers.filter(s => !!st.unlockedStickers[s.id]).length;
 
     container.innerHTML = `
-      <div class="paper-card">
-        <div class="section-title">
-          <span>${escapeHtml(st.childName)}的贴纸收集册</span>
-          <span class="section-badge">已收集 ${totalUnlocked} / ${window.APP_DATA.stickers.length}</span>
+      <section class="ed-section">
+        <div class="section-head-row">
+          <h1 class="ed-h1" style="font-size:24px;margin-bottom:0;">${escapeHtml(st.childName)}的贴纸收集册</h1>
+          <span class="section-meta">已收集 ${totalUnlocked} / ${window.APP_DATA.stickers.length}</span>
         </div>
 
         <div class="scene-tabs">
@@ -31,14 +38,13 @@ window.AppQuietBook = (function () {
             return `
               <button class="scene-tab ${s.id === activeScene ? "active" : ""}" data-scene="${s.id}">
                 <span>${s.name}</span>
-                <span style="font-size:11px;opacity:0.78;">${cnt}/7</span>
+                <span style="font-size:10.5px;opacity:0.75;">${cnt}/7</span>
               </button>`;
           }).join("")}
         </div>
 
-        <div class="quietbook-stage">
-          ${window.AppArtwork.quietbookBackdrop(sceneObj.id)}
-          <div class="scene-decor-label">${sceneObj.name} · 已点亮 ${sceneUnlocked}/7</div>
+        <div class="quietbook-stage ${tone.cls}">
+          <div class="scene-decor-label">${tone.color} · ${sceneUnlocked}/7</div>
           ${sceneStickers.map(s => {
             const unlocked = !!st.unlockedStickers[s.id];
             return `
@@ -51,16 +57,15 @@ window.AppQuietBook = (function () {
         </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;">
-          <div style="font-size:12.5px;font-weight:600;color:#CBD5E1;white-space:nowrap;">
-            闯关自动点亮新贴纸归位
-          </div>
-          <button class="btn btn-primary btn-sm" id="qb-go-study">去闯关赢贴纸</button>
+          <div style="font-size:12.5px;color:var(--ink-soft);">闯关自动点亮新贴纸归位</div>
+          <button class="btn btn-primary btn-sm" id="qb-go-study">去闯关赢贴纸 →</button>
         </div>
-      </div>
+      </section>
 
-      <div class="paper-card">
-        <div class="section-title">
-          <span>本页贴纸图鉴（${sceneObj.name} ${sceneUnlocked}/7）</span>
+      <section class="ed-section">
+        <div class="section-head-row">
+          <h2 class="ed-h2">本页贴纸图鉴</h2>
+          <span class="section-meta">${sceneObj.name} ${sceneUnlocked}/7</span>
         </div>
         <div class="sticker-tray">
           ${sceneStickers.map(s => {
@@ -72,7 +77,7 @@ window.AppQuietBook = (function () {
               </div>`;
           }).join("")}
         </div>
-      </div>
+      </section>
     `;
 
     container.querySelectorAll("[data-scene]").forEach(btn => {

@@ -6,64 +6,74 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="小公主安静书" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="theme-color" content="#0B0E26" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FFF1F6'/%3E%3Cpath d='M13 44L18 22L27 32L32 17L37 32L46 22L51 44Z' fill='%23FFC800' stroke='%2392400E' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='35' r='3.5' fill='%23D92D6B'/%3E%3Crect x='15' y='44' width='34' height='6' rx='3' fill='%23D92D6B'/%3E%3C/svg%3E" />
-  <title>小公主的魔法安静书 · 三年级语数英</title>
+  <meta name="theme-color" content="#F7F7F4" id="meta-theme-color" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23111111'/%3E%3Crect x='6' y='6' width='52' height='52' fill='none' stroke='%23F7F7F4' stroke-width='2' stroke-opacity='0.4'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Songti SC,STSong,SimSun,serif' font-size='34' font-weight='900' fill='%23F7F7F4'%3E书%3C/text%3E%3C/svg%3E" />
+  <title>小公主的安静书 · 三年级语数英</title>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("princess_theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.dataset.theme = saved;
+        } else {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- 顶部待兑现倒计时防忘条 -->
-    <div id="pending-alert-host"></div>
+  <!-- 顶部小小东式编辑部粘性顶栏（墨黑方印 + 极简工具） -->
+  <header class="site-header">
+    <div class="brand-lockup" id="hdr-brand-btn">
+      <span class="brand-seal" aria-hidden="true">书</span>
+      <div class="brand-text">
+        <span class="brand-name" id="hdr-title">小公主的安静书</span>
+        <span class="brand-meta" id="hdr-meta">DAY 01 · 打卡 0 天</span>
+      </div>
+    </div>
+    <div class="header-tools">
+      <div class="star-counter" title="当前星星">
+        <span class="star-glyph" aria-hidden="true">★</span>
+        <span id="hdr-stars">0</span>
+      </div>
+      <button class="tool-icon-btn" id="btn-theme-toggle" aria-label="切换日夜宣纸主题" title="切换日夜宣纸主题"></button>
+      <button class="tool-icon-btn" id="btn-sound-toggle" aria-label="开关音效" title="开关音效"></button>
+    </div>
+  </header>
 
-    <!-- 顶部极简游戏状态栏（单行不折行） -->
-    <header class="top-header">
-      <div class="status-cluster">
-        <div class="status-chip chip-streak" title="连续打卡天数">
-          <span class="chip-svg" id="hdr-flame-ic"></span>
-          <span id="hdr-streak">0</span>
-        </div>
-        <div class="status-chip chip-day" title="30天计划进度">
-          第 <span id="hdr-day">1</span> 天
-        </div>
-      </div>
-      <div class="header-pills">
-        <div class="star-pill" title="我的星星">
-          <span class="chip-svg" id="hdr-star-ic"></span>
-          <span id="hdr-stars">0</span>
-        </div>
-        <button class="icon-pill-btn" id="btn-sound-toggle" aria-label="开关音效" title="开关音效"></button>
-      </div>
-    </header>
+  <div class="app-shell">
+    <!-- 顶部待爸爸兑现置顶条 -->
+    <div id="pending-alert-host"></div>
 
     <!-- 主内容区 -->
     <main id="main-view"></main>
   </div>
 
-  <!-- 底部 4 栏定制双色矢量导航 -->
+  <!-- 底部 4 栏锐利直角编辑部导航 -->
   <nav class="bottom-nav" aria-label="主导航">
     <button class="nav-item active" data-tab="home">
-      <span class="nav-ic" data-nav-icon="navMap"></span>
-      <span>闯关地图</span>
+      <span class="nav-idx">01</span>
+      <span class="nav-label">今日闯关</span>
     </button>
     <button class="nav-item" data-tab="book">
-      <span class="nav-ic" data-nav-icon="navBook"></span>
-      <span>安静书</span>
+      <span class="nav-idx">02</span>
+      <span class="nav-label">安静书</span>
     </button>
     <button class="nav-item" data-tab="vouchers">
-      <span class="nav-ic" data-nav-icon="navTicket"></span>
-      <span>兑换券</span>
+      <span class="nav-idx">03</span>
+      <span class="nav-label">兑换券</span>
       <span class="nav-dot" id="nav-voucher-dot" style="display:none;">0</span>
     </button>
     <button class="nav-item" data-tab="parent">
-      <span class="nav-ic" data-nav-icon="navParent"></span>
-      <span>爸爸看板</span>
+      <span class="nav-idx">04</span>
+      <span class="nav-label">爸爸看板</span>
     </button>
   </nav>
 
-  <script src="js/icons.js"></script>
-  <script src="js/artwork.js"></script>
-  <script src="js/fx.js"></script>
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/sound.js"></script>

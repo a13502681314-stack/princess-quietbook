@@ -44,9 +44,6 @@ window.AppSound = (function () {
   function playCorrect() {
     playTone(587.3, 0.12, "sine", 0, 0.14);     // D5
     playTone(783.99, 0.16, "sine", 0.09, 0.16); // G5
-    if (window.AppFX) {
-      window.AppFX.burst(window.innerWidth * 0.5, window.innerHeight * 0.42, "english", 24);
-    }
   }
 
   function playWrong() {
@@ -57,22 +54,17 @@ window.AppSound = (function () {
   function playCelebrate() {
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, idx) => playTone(f, 0.22, "sine", idx * 0.09, 0.16));
-    if (window.AppFX) window.AppFX.celebrate();
   }
 
   function playStickerPop() {
     playTone(440, 0.07, "sine", 0, 0.12);
     playTone(880, 0.12, "triangle", 0.06, 0.14);
-    if (window.AppFX) {
-      window.AppFX.burst(window.innerWidth * 0.5, window.innerHeight * 0.4, "rose", 26);
-    }
   }
 
   function playStamp() {
     playTone(220, 0.08, "square", 0, 0.1);
     playTone(523.25, 0.16, "sine", 0.07, 0.16);
     playTone(659.25, 0.24, "sine", 0.16, 0.16);
-    if (window.AppFX) window.AppFX.celebrate();
   }
 
   // 英文朗读（支持慢速 0.72 / 常速 0.95）
