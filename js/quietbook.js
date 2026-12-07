@@ -44,6 +44,7 @@ window.AppQuietBook = (function () {
         </div>
 
         <div class="quietbook-stage ${tone.cls}">
+          ${window.KawaiiArt.quietbookSceneArt(sceneObj.id)}
           <div class="scene-decor-label">${tone.color} · ${sceneUnlocked}/7</div>
           ${sceneStickers.map(s => {
             const unlocked = !!st.unlockedStickers[s.id];

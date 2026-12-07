@@ -6,32 +6,32 @@
 
 :root {
   color-scheme: light;
-  --ink: #111111;
-  --ink-soft: #4b4b4b;
-  --muted: #6a6a6a;
-  --paper: #f7f7f4;
+  --ink: #241e1c;
+  --ink-soft: #544a45;
+  --muted: #6e635d;
+  --paper: #f8f7f3;
   --panel: #ffffff;
-  --panel-soft: #f0eee9;
-  --line-soft: #e9e4da;
-  --line: #ddd6ca;
-  --line-strong: #aaa093;
-  --inverse: #f7f7f4;
-  --header-bg: rgba(247, 247, 244, 0.9);
-  --hover-bg: #111111;
-  --hover-text: #f7f7f4;
-  --shadow-card: 0 12px 30px rgba(17, 17, 17, 0.06);
+  --panel-soft: #f2efe9;
+  --line-soft: #eae4da;
+  --line: #ddd5c9;
+  --line-strong: #b1a699;
+  --inverse: #f8f7f3;
+  --header-bg: rgba(248, 247, 243, 0.92);
+  --hover-bg: #241e1c;
+  --hover-text: #f8f7f3;
+  --shadow-card: 0 10px 26px rgba(36, 30, 28, 0.06);
 
-  /* 中华传统色水洗底（world-traditional-colors 原生色号） */
-  --wash-blue: #d8e3e7;     /* 天缥 */
-  --wash-green: #d7e8d0;    /* 竹青 */
-  --wash-red: #ead0d1;      /* 妃色 */
-  --wash-yellow: #f8df72;   /* 鹅黄 */
-  --warm-paper: #fbf6e8;    /* 宣纸暖底 */
+  /* 中华传统色柔彩水洗底 */
+  --wash-blue: #dde8ec;     /* 天缥 */
+  --wash-green: #dcebd5;    /* 竹青 */
+  --wash-red: #f3dce0;      /* 妃色 */
+  --wash-yellow: #f9e486;   /* 鹅黄 */
+  --warm-paper: #fcf7ea;    /* 宣纸暖底 */
 
   /* 对应深色传统色墨（高对比 WCAG AA >= 4.5:1） */
   --trad-blue: #1f4e68;     /* 靛青 */
   --trad-green: #235742;    /* 翠微 */
-  --trad-red: #8f2d36;      /* 胭脂 / 朱砂 */
+  --trad-red: #91323d;      /* 胭脂 / 朱砂 */
   --trad-gold: #7a4e00;     /* 秋香 */
 
   /* 兼容旧业务模块变量别名 */
@@ -161,16 +161,18 @@ html, body {
 .brand-seal {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   background: var(--ink);
   color: var(--inverse);
-  font-family: var(--font-title);
-  font-size: 18px;
-  font-weight: 900;
-  line-height: 1;
+  padding: 5px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.brand-seal svg {
+  width: 100%;
+  height: 100%;
 }
 
 .brand-text {
@@ -369,63 +371,73 @@ html, body {
 }
 
 /* =========================================================
- * 首页第一屏：书刊头条 + 印刷体大数字矩阵 + 唯一墨黑主钮
+ * 首页第一屏：绘本封面主插画 + 6朵小花邮票进度 + 暖墨主按钮
  * ========================================================= */
 .hero-editorial {
-  padding: 22px 0 20px;
+  padding: 18px 0 20px;
   border-bottom: 1px solid var(--line);
 }
 
-.hero-split {
+.cover-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: end;
-  margin-bottom: 16px;
+  grid-template-columns: 98px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-card);
 }
 
-.hero-metric-box {
-  text-align: right;
-  padding-left: 16px;
-  border-left: 1px solid var(--line);
+.cover-art-box {
+  width: 98px;
+  height: 98px;
+  flex-shrink: 0;
+  background: var(--warm-paper);
+  border: 1px solid var(--line);
+  padding: 2px;
 }
 
-.hero-metric-num {
+.cover-art-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cover-info {
+  min-width: 0;
+}
+
+.flower-stamp-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.flower-stamp {
+  width: 23px;
+  height: 23px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.flower-stamp svg {
+  width: 100%;
+  height: 100%;
+}
+
+.flower-count-tag {
+  margin-left: auto;
   font-family: var(--font-title);
-  font-size: 38px;
+  font-size: 14px;
   font-weight: 900;
-  line-height: 0.95;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-
-.hero-metric-num small {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.hero-metric-lbl {
-  margin-top: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--muted);
   white-space: nowrap;
-}
-
-/* 极简 4px 墨黑进度标尺 */
-.ink-ruler {
-  width: 100%;
-  height: 5px;
-  background: var(--line-soft);
-  margin-bottom: 16px;
-  position: relative;
-}
-
-.ink-ruler-fill {
-  height: 100%;
-  background: var(--ink);
-  transition: width 260ms var(--ease-out-quint);
 }
 
 /* =========================================================
@@ -470,8 +482,9 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
-  min-height: 46px;
+  gap: 8px;
+  padding: 10px 10px 8px 12px;
+  min-height: 62px;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -479,9 +492,15 @@ html, body {
 .swatch-band.tone-eng  { background: var(--wash-green); color: var(--trad-green); }
 .swatch-band.tone-cn   { background: var(--wash-red); color: var(--trad-red); }
 
+.swatch-band-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .swatch-no {
   font-family: var(--font-title);
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -490,7 +509,19 @@ html, body {
 .swatch-color-tag {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+}
+
+.swatch-mascot {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.swatch-mascot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .swatch-body {
@@ -566,6 +597,25 @@ html, body {
   transform: translateY(-1px);
 }
 
+.bonus-swatch-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.bonus-gift-art {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.bonus-gift-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
 .bonus-swatch-title {
   font-family: var(--font-title);
   font-size: 15px;
@@ -630,10 +680,9 @@ html, body {
 
 .lab-tile {
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 13px 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 11px;
   border: 0;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -651,35 +700,22 @@ html, body {
 }
 
 .lab-tile:hover .lab-tile-sub,
-.lab-tile:active .lab-tile-sub,
-.lab-tile:hover .lab-tile-code,
-.lab-tile:active .lab-tile-code {
+.lab-tile:active .lab-tile-sub {
   color: var(--hover-text);
-  opacity: 0.78;
+  opacity: 0.82;
 }
 
-.lab-tile-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.lab-tile-art {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
 }
 
-.lab-tile-code {
-  font-family: var(--font-latin);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+.lab-tile-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
-
-.lab-tile-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.lab-tile-dot.math    { background: var(--trad-blue); }
-.lab-tile-dot.english { background: var(--trad-green); }
-.lab-tile-dot.chinese { background: var(--trad-red); }
 
 .lab-tile-name {
   font-family: var(--font-title);
@@ -846,26 +882,27 @@ html, body {
   border-right: 0;
 }
 
-.nav-idx {
-  font-family: var(--font-latin);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+.nav-ic {
+  width: 21px;
+  height: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-ic svg {
+  width: 20px;
+  height: 20px;
 }
 
 .nav-label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1.2;
 }
 
 .nav-item.active {
   background: var(--ink);
-  color: var(--inverse);
-}
-
-.nav-item.active .nav-idx {
   color: var(--inverse);
 }
 
@@ -1257,6 +1294,15 @@ html, body {
     linear-gradient(180deg, var(--wash-blue) 0%, var(--panel) 64%, var(--panel-soft) 64%, var(--line) 100%);
 }
 
+.qb-scene-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
 /* 宣纸中式窗格极细建筑线框装饰 */
 .quietbook-stage::before {
   content: "";
@@ -1358,9 +1404,35 @@ html, body {
 
 .ticket-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.ticket-left-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ticket-art-box {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  background: var(--warm-paper);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.ticket-art-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .ticket-eyebrow {
@@ -1374,7 +1446,7 @@ html, body {
 
 .ticket-title {
   font-family: var(--font-title);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--ink);
   line-height: 1.25;

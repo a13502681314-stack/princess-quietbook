@@ -115,7 +115,7 @@ window.AppUI = (function () {
     }
 
     document.getElementById("hdr-title").textContent = `${st.childName}的安静书`;
-    document.getElementById("hdr-meta").textContent = `DAY ${pad2(window.AppStore.getDayNumber())} · 打卡 ${st.streakDays} 天`;
+    document.getElementById("hdr-meta").textContent = `第 ${pad2(window.AppStore.getDayNumber())} 天 · 打卡 ${st.streakDays} 天`;
     document.getElementById("hdr-stars").textContent = st.stars;
     document.getElementById("btn-sound-toggle").innerHTML = st.soundOn ? SVG_VOL_ON : SVG_VOL_OFF;
     syncThemeButton();
@@ -164,59 +164,66 @@ window.AppUI = (function () {
       math: {
         stat: `绿灯 ${mulGreen}/36${mulRed ? ` · 待练 ${mulRed}` : ""}`,
         tiles: [
-          { code: "MATH · 01", name: "九九彩虹表", sub: "点格子精准扫盲", action: "heatmap" },
-          { code: "MATH · 02", name: "加法竖式",   sub: "满十进位亮红灯", mode: "math_vertical", kind: "add" },
-          { code: "MATH · 03", name: "减法竖式",   sub: "退位借十不出错", mode: "math_vertical", kind: "sub" },
-          { code: "MATH · 04", name: "混合与小数", sub: "三年级同步进阶", mode: "math_sync" }
+          { icon: "grid",  name: "九九彩虹表", sub: "点格子精准扫盲", action: "heatmap" },
+          { icon: "plus",  name: "加法竖式",   sub: "满十进位亮红灯", mode: "math_vertical", kind: "add" },
+          { icon: "minus", name: "减法竖式",   sub: "退位借十不出错", mode: "math_vertical", kind: "sub" },
+          { icon: "ruler", name: "混合与小数", sub: "三年级同步进阶", mode: "math_sync" }
         ]
       },
       english: {
         stat: `已掌握 ${engGreen}/88 词`,
         tiles: [
-          { code: "ENG · 01", name: "88词点读卡", sub: "Unit 1–6 真人读音", action: "wordcards" },
-          { code: "ENG · 02", name: "听音认图",   sub: "慢速听音选图案",     mode: "eng_listen" },
-          { code: "ENG · 03", name: "字母积木",   sub: "拼写课本核心词",     mode: "eng_spell" },
-          { code: "ENG · 04", name: "情景对话",   sub: "Unit 1–6 问答配对",  mode: "eng_dialogue" }
+          { icon: "cards",  name: "88词点读卡", sub: "Unit 1–6 发音", action: "wordcards" },
+          { icon: "ear",    name: "听音认图",   sub: "慢速听音选图",  mode: "eng_listen" },
+          { icon: "blocks", name: "字母积木",   sub: "拼写核心单词",  mode: "eng_spell" },
+          { icon: "chat",   name: "情景对话",   sub: "Unit 1–6 配对", mode: "eng_dialogue" }
         ]
       },
       chinese: {
         stat: "2024 统编三上 · 8 单元",
         tiles: [
-          { code: "CN · 01", name: "看拼音选字", sub: "高频易错写字表", mode: "cn_vocab" },
-          { code: "CN · 02", name: "古诗接龙",   sub: "必背古诗与名句", mode: "cn_poem" },
-          { code: "CN · 03", name: "多音字挑战", sub: "课本蓝字重点练", mode: "cn_poly" },
-          { code: "CN · 04", name: "综合字词练", sub: "随机抽测巩固",   mode: "cn_vocab" }
+          { icon: "feather", name: "看拼音选字", sub: "高频易错字表", mode: "cn_vocab" },
+          { icon: "scroll",  name: "古诗接龙",   sub: "必背古诗名句", mode: "cn_poem" },
+          { icon: "seal",    name: "多音字挑战", sub: "课本蓝字重点", mode: "cn_poly" },
+          { icon: "spark",   name: "综合字词练", sub: "随机抽测巩固", mode: "cn_vocab" }
         ]
       }
     };
 
     const currentLab = labMeta[activeLab] || labMeta.math;
+    const mascotMood = allDone ? "celebrate" : doneCount >= 3 ? "cheer" : "ready";
+    const flowerTones = [
+      { lit: log.math >= 1, tone: "math" },
+      { lit: log.math >= 2, tone: "math" },
+      { lit: log.english >= 1, tone: "eng" },
+      { lit: log.english >= 2, tone: "eng" },
+      { lit: log.chinese >= 1, tone: "cn" },
+      { lit: log.chinese >= 2, tone: "cn" }
+    ];
 
     container.innerHTML = `
-      <!-- 1. 书刊头条区：极简标题 + 大号印刷体计数器 + 唯一主按钮 -->
+      <!-- 1. 绘本封面主插画卡片 + 6朵小花邮票进度 + 唯一主按钮 -->
       <section class="hero-editorial">
-        <div class="hero-split">
-          <div>
-            <h1 class="ed-h1">${allDone ? `${escHtml(st.childName)}，今日满星` : `今日六关`}</h1>
-            <p class="ed-lead">${allDone ? "全部 6 关已完成，+5 颗星星已入账，去兑换券看看奖励吧。" : "每天 30 分钟：每闯 1 关解锁 1 张贴纸，全通关奖 5 颗星星。"}</p>
+        <div class="cover-card">
+          <div class="cover-art-box">${window.KawaiiArt.coverIllustration(mascotMood)}</div>
+          <div class="cover-info">
+            <h1 class="ed-h1" style="font-size:23px;margin-bottom:5px;">${allDone ? `${escHtml(st.childName)}满星啦` : `${escHtml(st.childName)}的今日六关`}</h1>
+            <p class="ed-lead" style="font-size:12.5px;">${allDone ? "6 朵小花全点亮！额外 +5 颗星星已进账，去挑一杯奶茶吧。" : "闯 1 关解锁 1 张贴纸并点亮小花，满 6 朵额外奖 5 颗星。"}</p>
+            <div class="flower-stamp-row" aria-label="今日小花进度">
+              ${flowerTones.map(f => `<span class="flower-stamp">${window.KawaiiArt.flowerStamp(f.lit, f.tone)}</span>`).join("")}
+              <span class="flower-count-tag">${doneCount}/6</span>
+            </div>
           </div>
-          <div class="hero-metric-box">
-            <div class="hero-metric-num">${doneCount}<small> / 6</small></div>
-            <div class="hero-metric-lbl">今日已通关</div>
-          </div>
-        </div>
-        <div class="ink-ruler">
-          <div class="ink-ruler-fill" style="width:${pct}%;"></div>
         </div>
         ${nextQuest
           ? `<button class="btn btn-primary btn-block" id="btn-hero-start">开始第 ${nextQuest.no} 关 · ${nextQuest.title} →</button>`
-          : `<button class="btn btn-gold btn-block" id="btn-hero-vouchers">今日已满星 · 查看兑换券 →</button>`}
+          : `<button class="btn btn-gold btn-block" id="btn-hero-vouchers">今日已满星 · 去兑换奶茶奖励 →</button>`}
       </section>
 
-      <!-- 2. 中华传统色卡 2×3 闯关目录 -->
+      <!-- 2. 中华传统色 × 日系绘本萌物 2×3 闯关色卡 -->
       <section class="ed-section">
         <div class="section-head-row">
-          <h2 class="ed-h2">每日色卡闯关</h2>
+          <h2 class="ed-h2">每日绘本色卡</h2>
           <span class="section-meta">01–06 · 语数英各 2 关</span>
         </div>
 
@@ -224,8 +231,11 @@ window.AppUI = (function () {
           ${questStates.map(q => `
             <button class="swatch-card ${q.state === "current" ? "is-current" : ""}" data-quest-id="${q.id}">
               <div class="swatch-band ${q.tone}">
-                <span class="swatch-no">${q.no}</span>
-                <span class="swatch-color-tag">${q.colorName}</span>
+                <div class="swatch-band-meta">
+                  <span class="swatch-no">${q.no}</span>
+                  <span class="swatch-color-tag">${q.colorName}</span>
+                </div>
+                <span class="swatch-mascot">${window.KawaiiArt.questMascot(q.id)}</span>
               </div>
               <div class="swatch-body">
                 <div class="swatch-title">${q.title}</div>
@@ -243,15 +253,18 @@ window.AppUI = (function () {
         </div>
 
         <button class="bonus-swatch-bar" id="btn-quest-chest">
-          <div>
-            <div class="bonus-swatch-title">鹅黄 · 今日满星宝箱</div>
-            <div class="bonus-swatch-sub">${allDone ? "今日 6 关已全通关，奖励星星已发放到账" : `再完成 ${6 - doneCount} 关解锁额外星星奖励`}</div>
+          <div class="bonus-swatch-left">
+            <span class="bonus-gift-art">${window.KawaiiArt.giftBox()}</span>
+            <div>
+              <div class="bonus-swatch-title">鹅黄 · 今日满星礼盒</div>
+              <div class="bonus-swatch-sub">${allDone ? "今日 6 关全通关，额外星星已发放到账" : `再点亮 ${6 - doneCount} 朵小花开启礼盒`}</div>
+            </div>
           </div>
           <span class="bonus-swatch-val">+5 ★</span>
         </button>
       </section>
 
-      <!-- 3. 自由练习索引（锐利直角分段器 + 1px 网格） -->
+      <!-- 3. 自由专项练习（直角分段器 + 手绘小图标网格） -->
       <section class="ed-section">
         <div class="section-head-row">
           <h2 class="ed-h2">自由专项练习</h2>
@@ -267,11 +280,8 @@ window.AppUI = (function () {
         <div class="lab-grid">
           ${currentLab.tiles.map((t, idx) => `
             <button class="lab-tile" data-lab-tile="${idx}">
-              <div class="lab-tile-top">
-                <span class="lab-tile-code">${t.code}</span>
-                <span class="lab-tile-dot ${activeLab}"></span>
-              </div>
-              <div>
+              <span class="lab-tile-art">${window.KawaiiArt.labIcon(t.icon)}</span>
+              <div style="min-width:0;">
                 <div class="lab-tile-name">${t.name}</div>
                 <div class="lab-tile-sub">${t.sub}</div>
               </div>
@@ -689,6 +699,9 @@ window.AppUI = (function () {
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("[data-nav-art]").forEach(el => {
+      el.innerHTML = window.KawaiiArt.navIcon(el.getAttribute("data-nav-art"));
+    });
     document.querySelectorAll(".nav-item").forEach(btn => {
       btn.onclick = () => switchTab(btn.getAttribute("data-tab"));
     });

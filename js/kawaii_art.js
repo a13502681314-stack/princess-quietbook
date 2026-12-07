@@ -1,0 +1,310 @@
+/* =========================================================
+ * kawaii_art.js — 小小东宣纸美学 × 日韩高定童书绘本矢量插画库
+ * 统一规范：1.8px 暖墨可可线稿 (#2C2421) + 中华传统色柔彩填色
+ *           (天缥 #D8E3E7 / 竹青 #D7E8D0 / 妃色 #F2D2D6 / 鹅黄 #F8DF72)
+ * ========================================================= */
+
+window.KawaiiArt = (function () {
+  const INK = "#2C2421";
+
+  // 1. 绘本封面主插画：小公主抱着布丁小猫翻开魔法书（日系温柔扁平绘本风）
+  function coverIllustration(mood) {
+    const happyEyes = mood === "celebrate";
+    const eyes = happyEyes
+      ? `<path d="M51 54c2-2.6 5.2-2.6 7.2 0M69.8 54c2-2.6 5.2-2.6 7.2 0" stroke="${INK}" stroke-width="2.1" stroke-linecap="round"/>`
+      : `<circle cx="54.5" cy="53.5" r="2.6" fill="${INK}"/><circle cx="53.7" cy="52.6" r="0.9" fill="#FFF"/><circle cx="73.5" cy="53.5" r="2.6" fill="${INK}"/><circle cx="72.7" cy="52.6" r="0.9" fill="#FFF"/>`;
+
+    const mouth = mood === "ready"
+      ? `<path d="M61 60.5c1.8 2 4.2 2 6 0" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>`
+      : `<path d="M60.2 60c2 3.2 5.6 3.2 7.6 0Z" fill="#E48894" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>`;
+
+    return `
+    <svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- 宣纸妃色淡彩拱门背景 -->
+      <path d="M18 114V56a46 46 0 0 1 92 0v58H18Z" fill="#F4DFE1" stroke="${INK}" stroke-width="1.6"/>
+      <!-- 窗外小弯月与樱花星点 -->
+      <path d="M93 30a9 9 0 1 0 6 14 7.5 7.5 0 1 1-6-14Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M31 35l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4L31 35Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="96" cy="56" r="2.6" fill="#FFFFFF" stroke="${INK}" stroke-width="1.2"/>
+
+      <!-- 双丸子头与温润栗棕发 -->
+      <circle cx="38" cy="45" r="10.5" fill="#5A4036" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="90" cy="45" r="10.5" fill="#5A4036" stroke="${INK}" stroke-width="1.8"/>
+      <!-- 妃色丝带小蝴蝶结 -->
+      <path d="M40 35l7 5-7 4v-9Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M88 35l-7 5 7 4v-9Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+
+      <!-- 长发背影 -->
+      <path d="M40 53c0-14 10.5-24 24-24s24 10 24 24v24c0 6-7 10-24 10s-24-4-24-10V53Z" fill="#5A4036" stroke="${INK}" stroke-width="1.8"/>
+
+      <!-- 妃色与象牙白小礼服 -->
+      <path d="M40 94c4-11 12-16 24-16s20 5 24 16v20H40V94Z" fill="#E99FA9" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M53 79l11 9 11-9c-3-1.2-7-2-11-2s-8 .8-11 2Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+
+      <!-- 圆润小脸蛋 -->
+      <ellipse cx="64" cy="54.5" rx="19" ry="17.5" fill="#FFF1E6" stroke="${INK}" stroke-width="1.8"/>
+      <!-- 柔顺齐刘海 -->
+      <path d="M45.5 49c3.5-9.5 10.5-14 18.5-14s15 4.5 18.5 14c-4.5-2-8.5-5-12-8.5-2.5 4-6.5 6.8-11 7.8-4 .9-9.5 1.2-14 .7Z" fill="#5A4036" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+
+      <!-- 鹅黄迷你绘本小皇冠 -->
+      <path d="M53 35.5L55.5 24.5L60.8 29.8L64 22L67.2 29.8L72.5 24.5L75 35.5Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="64" cy="31" r="1.8" fill="#C95965"/>
+
+      <!-- 腮红与五官 -->
+      <ellipse cx="49.5" cy="58.5" rx="3.8" ry="2.2" fill="#F0A5AE" opacity="0.72"/>
+      <ellipse cx="78.5" cy="58.5" rx="3.8" ry="2.2" fill="#F0A5AE" opacity="0.72"/>
+      ${eyes}
+      ${mouth}
+
+      <!-- 怀里摊开的小安静书 + 探头布丁小猫 -->
+      <path d="M32 95h32v19H32V95ZM64 95h32v19H64V95Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M39 102h16M39 107h12" stroke="#9A8F84" stroke-width="1.4" stroke-linecap="round"/>
+      <!-- 怀中探头布丁猫 -->
+      <path d="M72 86l3-8 6 5h8l6-5 3 8c1.5 3 1.5 8-1.5 11.5-2.5 3-6.5 4-11.5 4s-9-1-11.5-4C70.5 94 70.5 89 72 86Z" fill="#FBE8C2" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M82 83v4M86 83v3.5" stroke="#D99B4E" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="80" cy="91.5" r="1.4" fill="${INK}"/><circle cx="89" cy="91.5" r="1.4" fill="${INK}"/>
+      <path d="M83 94c1 1.2 2 1.2 3 0" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  // 2. 6 关专属日系绘本萌物小插画（对应 01–06 中华传统色卡）
+  const QUEST_MASCOTS = {
+    // 01 九九乘法：草莓甜品小熊与星算珠
+    q1: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <circle cx="17" cy="18" r="6" fill="#F5DEC0" stroke="${INK}" stroke-width="1.7"/>
+      <circle cx="39" cy="18" r="6" fill="#F5DEC0" stroke="${INK}" stroke-width="1.7"/>
+      <circle cx="17" cy="18" r="2.6" fill="#F2D2D6"/>
+      <circle cx="39" cy="18" r="2.6" fill="#F2D2D6"/>
+      <ellipse cx="28" cy="30" rx="15" ry="13.5" fill="#F5DEC0" stroke="${INK}" stroke-width="1.7"/>
+      <ellipse cx="28" cy="33.5" rx="6" ry="4.2" fill="#FFFDF8"/>
+      <circle cx="22.5" cy="27.5" r="1.8" fill="${INK}"/><circle cx="33.5" cy="27.5" r="1.8" fill="${INK}"/>
+      <ellipse cx="19" cy="31" rx="2.5" ry="1.4" fill="#E89AA4" opacity="0.75"/>
+      <ellipse cx="37" cy="31" rx="2.5" ry="1.4" fill="#E89AA4" opacity="0.75"/>
+      <path d="M26.5 32h3l-1.5 2-1.5-2Z" fill="${INK}"/>
+      <path d="M28 11l1.4 3 3.2.5-2.3 2.2.5 3.1-2.8-1.5-2.8 1.5.5-3.1-2.3-2.2 3.2-.5L28 11Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>
+    </svg>`,
+
+    // 02 竖式亮灯：戴蝴蝶结的萌趣小铅笔与云朵笔记
+    q2: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <rect x="11" y="14" width="24" height="30" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M16 22h14M16 28h10M16 34h12" stroke="#5A8396" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M35 15l8 8-15 15-8 2 2-8 13-17Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M35 15l4-4 8 8-4 4-8-8Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="24" cy="40" r="2.2" fill="#D9534F"/>
+    </svg>`,
+
+    // 03 听音认图：戴着音乐耳机的垂耳小兔
+    q3: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <path d="M14 28a14 14 0 0 1 28 0" stroke="#2D6A4F" stroke-width="2.4" stroke-linecap="round"/>
+      <ellipse cx="21" cy="18" rx="4" ry="9.5" transform="rotate(-10 21 18)" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <ellipse cx="35" cy="18" rx="4" ry="9.5" transform="rotate(10 35 18)" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <ellipse cx="28" cy="33" rx="13.5" ry="12" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <rect x="10.5" y="26" width="5.5" height="11" fill="#F8DF72" stroke="${INK}" stroke-width="1.6"/>
+      <rect x="40" y="26" width="5.5" height="11" fill="#F8DF72" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="23.5" cy="31.5" r="1.8" fill="${INK}"/><circle cx="32.5" cy="31.5" r="1.8" fill="${INK}"/>
+      <ellipse cx="20" cy="34.8" rx="2.3" ry="1.3" fill="#E89AA4" opacity="0.8"/>
+      <ellipse cx="36" cy="34.8" rx="2.3" ry="1.3" fill="#E89AA4" opacity="0.8"/>
+      <path d="M26.5 35.5c1 1.2 2 1.2 3 0" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+
+    // 04 字母积木：叠在一起的 A/B 奶油方块与小花
+    q4: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <rect x="10" y="25" width="19" height="19" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <rect x="27" y="25" width="19" height="19" fill="#F8DF72" stroke="${INK}" stroke-width="1.7"/>
+      <rect x="18.5" y="10" width="19" height="16" fill="#F4DFE1" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M25 22l3-8 3 8M26.2 19.5h3.6" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16.5 38.5v-8h3.5a2 2 0 0 1 0 4h-3.5m0 0h4a2 2 0 0 1 0 4h-4" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="36.5" cy="34.5" r="3.2" fill="#FFFDF8" stroke="${INK}" stroke-width="1.5"/>
+    </svg>`,
+
+    // 05 看拼音选字：戴小花的萌系羽毛笔与田字格
+    q5: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <rect x="11" y="16" width="26" height="26" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M24 16v26M11 29h26" stroke="#D5C8BC" stroke-width="1.2" stroke-dasharray="2.5 2.5"/>
+      <path d="M44 10c-8 1-16 6-20 15l-4 11 11-4c9-4 14-12 15-20l-2-2Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M20 36l14-14" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="41" cy="39" r="3.5" fill="#F8DF72" stroke="${INK}" stroke-width="1.4"/>
+    </svg>`,
+
+    // 06 古诗接龙：圆润小纸灯笼与弯月诗签
+    q6: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <path d="M28 8v6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <rect x="22" y="13" width="12" height="4" fill="#F8DF72" stroke="${INK}" stroke-width="1.5"/>
+      <ellipse cx="28" cy="28" rx="14" ry="12" fill="#F4DFE1" stroke="${INK}" stroke-width="1.7"/>
+      <ellipse cx="28" cy="28" rx="7" ry="12" stroke="${INK}" stroke-width="1.3" stroke-opacity="0.5"/>
+      <rect x="22" y="39" width="12" height="4" fill="#F8DF72" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M28 43v6M25 44l-1 4M31 44l1 4" stroke="#B3424A" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="24.5" cy="27.5" r="1.4" fill="${INK}"/><circle cx="31.5" cy="27.5" r="1.4" fill="${INK}"/>
+      <path d="M26.5 30.5c1 1 2 1 3 0" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`
+  };
+
+  // 3. 满星小礼盒（鹅黄 + 妃色蝴蝶结）
+  const GIFT_BOX = `<svg viewBox="0 0 52 52" fill="none" aria-hidden="true">
+    <rect x="10" y="21" width="32" height="22" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="8" y="15" width="36" height="7" fill="#F4DFE1" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="23" y="15" width="6" height="28" fill="#E89AA4" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M26 15c-5-6.5-11-3.5-8.5 0M26 15c5-6.5 11-3.5 8.5 0" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+
+  // 4. 6 朵小花邮票进度印章（点亮/未点亮）
+  function flowerStamp(lit, tone) {
+    const fill = !lit ? "transparent" : tone === "math" ? "#B8D4DE" : tone === "eng" ? "#B8DBB0" : "#EBB4BC";
+    const center = !lit ? "transparent" : "#F8DF72";
+    const stroke = lit ? INK : "#B8AEA2";
+    return `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <circle cx="14" cy="7.5" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <circle cx="20.2" cy="12" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <circle cx="17.8" cy="19.2" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <circle cx="10.2" cy="19.2" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <circle cx="7.8" cy="12" r="4.2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <circle cx="14" cy="14" r="3.6" fill="${center}" stroke="${stroke}" stroke-width="1.5"/>
+    </svg>`;
+  }
+
+  // 5. 底栏 4 枚统一暖墨线稿绘本小图标
+  const NAV_ICONS = {
+    home: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18L6.5 8.5L10.5 12.5L12 6.5L13.5 12.5L17.5 8.5L20 18H4Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 20.5h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    book: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 3.5v17" stroke="currentColor" stroke-width="1.6"/><path d="M14 9.5c-1.2-1.4-3.3-.5-3.3 1.2 0 1.8 3.3 3.6 3.3 3.6s3.3-1.8 3.3-3.6c0-1.7-2.1-2.6-3.3-1.2Z" fill="currentColor"/></svg>`,
+    vouchers: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 3.5l1.5 4M7 8.5h10l-1.2 11H8.2L7 8.5Z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 8.5h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="10.5" cy="16" r="1" fill="currentColor"/><circle cx="13.5" cy="16.5" r="1" fill="currentColor"/></svg>`,
+    parent: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5l7 3v5.5c0 4.3-2.9 7.8-7 9-4.1-1.2-7-4.7-7-9V6.5l7-3Z" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.2 12l2 2 3.8-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  };
+
+  // 6. 专项练习精致手绘小图标
+  const LAB_ICONS = {
+    grid: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="4" y="4" width="8.5" height="8.5" fill="#D8E3E7" stroke="${INK}" stroke-width="1.6"/><rect x="15.5" y="4" width="8.5" height="8.5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/><rect x="4" y="15.5" width="8.5" height="8.5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/><rect x="15.5" y="15.5" width="8.5" height="8.5" fill="#F8DF72" stroke="${INK}" stroke-width="1.6"/></svg>`,
+    plus: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="4" y="4" width="20" height="20" fill="#D8E3E7" stroke="${INK}" stroke-width="1.6"/><path d="M14 9v10M9 14h10" stroke="${INK}" stroke-width="2" stroke-linecap="round"/></svg>`,
+    minus: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="4" y="4" width="20" height="20" fill="#F4DFE1" stroke="${INK}" stroke-width="1.6"/><path d="M9 14h10" stroke="${INK}" stroke-width="2" stroke-linecap="round"/></svg>`,
+    ruler: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M5 18L18 5l5 5L10 23l-5-5Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 9l2 2M11 12l2 2M8 15l2 2" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+    cards: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="6" y="5" width="16" height="18" fill="#D7E8D0" stroke="${INK}" stroke-width="1.6"/><path d="M10 11h8M10 15.5h5.5" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/></svg>`,
+    ear: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M6 15v-1a8 8 0 0 1 16 0v1" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="14" width="4.5" height="7" fill="#D7E8D0" stroke="${INK}" stroke-width="1.6"/><rect x="19" y="14" width="4.5" height="7" fill="#D7E8D0" stroke="${INK}" stroke-width="1.6"/></svg>`,
+    blocks: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="4" y="5" width="10" height="10" fill="#F8DF72" stroke="${INK}" stroke-width="1.6"/><rect x="14" y="13" width="10" height="10" fill="#D7E8D0" stroke="${INK}" stroke-width="1.6"/></svg>`,
+    chat: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M5 6h18v12H12l-5 4v-4H5V6Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 11h9M9.5 14.5h5.5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    feather: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M22 6c-5 .5-10 3.5-12.5 8L6 22l8-3.5c4.5-2.5 7.5-7.5 8-12.5Z" fill="#F4DFE1" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 22l9.5-9.5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    scroll: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="6" y="5" width="16" height="18" fill="#F4DFE1" stroke="${INK}" stroke-width="1.6"/><path d="M10 10.5h8M10 14.5h8M10 18.5h5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+    seal: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="5" y="5" width="18" height="18" fill="#FFFDF8" stroke="#9E3B44" stroke-width="1.7"/><path d="M10 11h8M14 9v10M10.5 15.5h7" stroke="#9E3B44" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+    spark: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 4l2.4 6.6L23 13l-6.6 2.4L14 22l-2.4-6.6L5 13l6.6-2.4L14 4Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/></svg>`
+  };
+
+  // 7. 兑换券手绘绘本插画（奶茶 / 炸鸡 / 实体安静书 / 通用礼盒）
+  function voucherIllustration(emoji) {
+    if (emoji === "🧋") {
+      return `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <path d="M30 8l3.5 10" stroke="#B3424A" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M17 19h22l-2.5 25H19.5L17 19Z" fill="#F6E2C8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M18.3 29h19.4l-1.4 15H19.7l-1.4-15Z" fill="#E9C296"/>
+        <rect x="14" y="16" width="28" height="4.5" fill="#F2D2D6" stroke="${INK}" stroke-width="1.7"/>
+        <circle cx="24" cy="39" r="2.1" fill="#4A3022"/><circle cx="29.5" cy="40.5" r="2.1" fill="#4A3022"/><circle cx="33" cy="36.5" r="2.1" fill="#4A3022"/><circle cx="27" cy="35" r="1.9" fill="#4A3022"/>
+      </svg>`;
+    }
+    if (emoji === "🍗") {
+      return `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <path d="M17 26h22l-2.5 19H19.5L17 26Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M18.5 33h19" stroke="#FFFDF8" stroke-width="3" stroke-linecap="round"/>
+        <path d="M21 26c0-4.5 3.2-8 7-8s7 3.5 7 8" fill="#F2BE63" stroke="${INK}" stroke-width="1.8"/>
+        <path d="M15 26c0-3.2 2.4-6 5.5-6 2 0 3.8 1.2 4.6 2.8" fill="#F8DF72" stroke="${INK}" stroke-width="1.7"/>
+        <path d="M31 22.8c.9-1.8 2.8-3.2 5-3.2 3 0 5 2.4 5 5.4" fill="#F2BE63" stroke="${INK}" stroke-width="1.7"/>
+        <circle cx="28" cy="39" r="2.4" fill="#F8DF72"/>
+      </svg>`;
+    }
+    if (emoji === "🎀") {
+      return `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <rect x="13" y="12" width="30" height="33" fill="#F4DFE1" stroke="${INK}" stroke-width="1.8"/>
+        <path d="M20 12v33" stroke="${INK}" stroke-width="1.6"/>
+        <path d="M32 24.5c-2.2-2.4-6-.8-6 2 0 3 6 6.2 6 6.2s6-3.2 6-6.2c0-2.8-3.8-4.4-6-2Z" fill="#E48894" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M24 8l4 4 4-4" stroke="#B3424A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    }
+    if (emoji) return `<span style="font-size:28px;line-height:1;">${emoji}</span>`;
+    return GIFT_BOX;
+  }
+
+  // 8. 安静书 4 页宣纸手绘窗景绘本底画（温润克制线稿 + 中华传统淡彩水洗，不抢贴纸主角）
+  function quietbookSceneArt(sceneId) {
+    if (sceneId === "cafe") {
+      return `<svg class="qb-scene-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="400" height="222" fill="#FBF6E8"/>
+        <rect y="222" width="400" height="118" fill="#E8DAC2"/>
+        <line x1="0" y1="222" x2="400" y2="222" stroke="${INK}" stroke-width="1.4" stroke-opacity="0.35"/>
+        <!-- 波浪粉彩雨棚 -->
+        <path d="M0 0h400v26c-20 14-40 14-60 0-20 14-40 14-60 0-20 14-40 14-60 0-20 14-40 14-60 0-20 14-40 14-60 0-20 14-40 14-60 0-14 10-28 12-40 4Z" fill="#F2D2D6" stroke="${INK}" stroke-width="1.3" stroke-opacity="0.32"/>
+        <!-- 精致手绘小窗与柔光吊灯 -->
+        <rect x="138" y="66" width="124" height="118" fill="#D8E3E7" fill-opacity="0.6" stroke="${INK}" stroke-width="1.4" stroke-opacity="0.32"/>
+        <line x1="200" y1="66" x2="200" y2="184" stroke="${INK}" stroke-width="1.1" stroke-opacity="0.22"/>
+        <line x1="138" y1="125" x2="262" y2="125" stroke="${INK}" stroke-width="1.1" stroke-opacity="0.22"/>
+        <line x1="200" y1="28" x2="200" y2="54" stroke="${INK}" stroke-width="1.4" stroke-opacity="0.38"/>
+        <path d="M184 54h32l-5 10h-22l-5-10Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.3" stroke-opacity="0.4"/>
+        <!-- 两侧小壁架 -->
+        <line x1="24" y1="128" x2="96" y2="128" stroke="${INK}" stroke-width="1.8" stroke-opacity="0.3"/>
+        <line x1="304" y1="128" x2="376" y2="128" stroke="${INK}" stroke-width="1.8" stroke-opacity="0.3"/>
+      </svg>`;
+    }
+    if (sceneId === "garden") {
+      return `<svg class="qb-scene-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="400" height="206" fill="#E6EEF0"/>
+        <path d="M0 206 Q110 184 210 202 Q310 186 400 206 L400 340 L0 340 Z" fill="#D7E8D0"/>
+        <path d="M0 206 Q110 184 210 202 Q310 186 400 206" fill="none" stroke="${INK}" stroke-width="1.3" stroke-opacity="0.28"/>
+        <!-- 软萌宣纸云朵与暖阳 -->
+        <circle cx="322" cy="64" r="22" fill="#F8DF72" fill-opacity="0.82"/>
+        <path d="M52 78a14 14 0 0 1 26-6 18 18 0 0 1 32 6H52Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.25"/>
+        <!-- 极简庭院白色矮栅栏 -->
+        <g stroke="${INK}" stroke-opacity="0.22" stroke-width="1.3" fill="#FFFDF8" fill-opacity="0.72">
+          <rect x="20" y="182" width="12" height="38"/><rect x="46" y="182" width="12" height="38"/>
+          <rect x="342" y="182" width="12" height="38"/><rect x="368" y="182" width="12" height="38"/>
+        </g>
+        <!-- 小花点缀 -->
+        <circle cx="96" cy="278" r="4" fill="#F2D2D6"/><circle cx="312" cy="266" r="4.5" fill="#F8DF72"/><circle cx="242" cy="302" r="3.5" fill="#FFFDF8"/>
+      </svg>`;
+    }
+    if (sceneId === "study") {
+      return `<svg class="qb-scene-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width="400" height="224" fill="#E4ECF0"/>
+        <rect y="224" width="400" height="116" fill="#EBE5DA"/>
+        <line x1="0" y1="224" x2="400" y2="224" stroke="${INK}" stroke-width="1.4" stroke-opacity="0.32"/>
+        <!-- 中央拱形书房大窗 -->
+        <path d="M138 224V104a62 62 0 0 1 124 0v120Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.5" stroke-opacity="0.35"/>
+        <path d="M222 72a12 12 0 1 0 8 19 10 10 0 1 1-8-19Z" fill="#F8DF72"/>
+        <!-- 两侧手绘书架与彩脊小书 -->
+        <g stroke="${INK}" stroke-opacity="0.28" stroke-width="1.2">
+          <rect x="16" y="72" width="58" height="152" fill="#F7F4EC"/>
+          <rect x="326" y="72" width="58" height="152" fill="#F7F4EC"/>
+          <line x1="16" y1="122" x2="74" y2="122"/><line x1="16" y1="172" x2="74" y2="172"/>
+          <line x1="326" y1="122" x2="384" y2="122"/><line x1="326" y1="172" x2="384" y2="172"/>
+          <rect x="24" y="96" width="10" height="26" fill="#F2D2D6"/><rect x="36" y="102" width="11" height="20" fill="#D7E8D0"/>
+          <rect x="336" y="98" width="11" height="24" fill="#F8DF72"/><rect x="350" y="102" width="10" height="20" fill="#D8E3E7"/>
+        </g>
+        <ellipse cx="200" cy="278" rx="116" ry="26" fill="#D8E3E7" fill-opacity="0.65" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.22"/>
+      </svg>`;
+    }
+    // 默认 room：妃色萌宠绘本小屋
+    return `<svg class="qb-scene-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <rect width="400" height="222" fill="#F6E6E8"/>
+      <rect y="222" width="400" height="118" fill="#EFE4D2"/>
+      <line x1="0" y1="222" x2="400" y2="222" stroke="${INK}" stroke-width="1.4" stroke-opacity="0.32"/>
+      <!-- 拱形小窗 + 弯月 -->
+      <path d="M140 222V106a60 60 0 0 1 120 0v116Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.5" stroke-opacity="0.34"/>
+      <path d="M224 72a11 11 0 1 0 7 18 9 9 0 1 1-7-18Z" fill="#F8DF72"/>
+      <!-- 柔粉帷幔 -->
+      <path d="M0 0h76C58 84 48 148 60 222H0V0Z" fill="#EED0D4" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.24"/>
+      <path d="M400 0h-76c18 84 28 148 16 222h60V0Z" fill="#EED0D4" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.24"/>
+      <!-- 暖金小串灯 -->
+      <path d="M22 36 Q200 76 378 36" fill="none" stroke="${INK}" stroke-width="1.1" stroke-opacity="0.28"/>
+      <g fill="#F8DF72" stroke="${INK}" stroke-width="1" stroke-opacity="0.32">
+        <circle cx="88" cy="50" r="4"/><circle cx="144" cy="56" r="4"/><circle cx="200" cy="58" r="4"/><circle cx="256" cy="56" r="4"/><circle cx="312" cy="50" r="4"/>
+      </g>
+      <!-- 毛绒奶油地毯 -->
+      <ellipse cx="200" cy="276" rx="126" ry="28" fill="#FFFDF8" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.22"/>
+    </svg>`;
+  }
+
+  return {
+    coverIllustration,
+    questMascot: (id) => QUEST_MASCOTS[id] || QUEST_MASCOTS.q1,
+    giftBox: () => GIFT_BOX,
+    flowerStamp,
+    navIcon: (k) => NAV_ICONS[k] || "",
+    labIcon: (k) => LAB_ICONS[k] || LAB_ICONS.spark,
+    voucherIllustration,
+    quietbookSceneArt
+  };
+})();

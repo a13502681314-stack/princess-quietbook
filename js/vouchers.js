@@ -200,10 +200,13 @@ window.AppVouchers = (function () {
               <div class="ticket-spine spine-${idx % 3}"></div>
               <div class="ticket-inner">
                 <div class="ticket-head">
-                  <div style="min-width:0;">
-                    <div class="ticket-eyebrow">PASS 0${idx + 1} · ${colorTags[idx % 3]}</div>
-                    <div class="ticket-title">${escHtml(tpl.title)}</div>
-                    <div class="ticket-sub">${escHtml(tpl.subtitle || "")}</div>
+                  <div class="ticket-left-group">
+                    <div class="ticket-art-box">${window.KawaiiArt.voucherIllustration(tpl.icon)}</div>
+                    <div style="min-width:0;">
+                      <div class="ticket-eyebrow">${colorTags[idx % 3]}</div>
+                      <div class="ticket-title">${escHtml(tpl.title)}</div>
+                      <div class="ticket-sub">${escHtml(tpl.subtitle || "")}</div>
+                    </div>
                   </div>
                   <div class="ticket-cost-col">
                     <div class="ticket-cost-num">${tpl.cost}</div>
@@ -232,8 +235,13 @@ window.AppVouchers = (function () {
           <article class="ticket-card pending-ticket">
             <div class="ticket-spine spine-pending"></div>
             <div class="ticket-inner">
-              <div class="ticket-eyebrow">CODE ${v.code} · 领取于 ${formatDateTime(v.claimedAt)}</div>
-              <div class="ticket-title">${escHtml(v.title)}</div>
+              <div class="ticket-left-group" style="margin-bottom:4px;">
+                <div class="ticket-art-box">${window.KawaiiArt.voucherIllustration(v.icon)}</div>
+                <div style="min-width:0;">
+                  <div class="ticket-eyebrow">核销码 ${v.code} · ${formatDateTime(v.claimedAt)}</div>
+                  <div class="ticket-title">${escHtml(v.title)}</div>
+                </div>
+              </div>
               <div class="ticket-divider"></div>
               <div class="ticket-meta">
                 <span class="countdown-pill" data-countdown="${v.expireAt}">${formatCountdown(v.expireAt)}</span>
