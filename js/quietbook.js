@@ -36,7 +36,8 @@ window.AppQuietBook = (function () {
           }).join("")}
         </div>
 
-        <div class="quietbook-stage ${sceneObj.bgClass}">
+        <div class="quietbook-stage">
+          ${window.AppArtwork.quietbookBackdrop(sceneObj.id)}
           <div class="scene-decor-label">${sceneObj.name} · 已点亮 ${sceneUnlocked}/7</div>
           ${sceneStickers.map(s => {
             const unlocked = !!st.unlockedStickers[s.id];
@@ -50,8 +51,8 @@ window.AppQuietBook = (function () {
         </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;">
-          <div style="font-size:12.5px;font-weight:600;color:var(--ink-muted);">
-            每闯过 1 关，新贴纸会自动点亮归位
+          <div style="font-size:12.5px;font-weight:600;color:#CBD5E1;white-space:nowrap;">
+            闯关自动点亮新贴纸归位
           </div>
           <button class="btn btn-primary btn-sm" id="qb-go-study">去闯关赢贴纸</button>
         </div>

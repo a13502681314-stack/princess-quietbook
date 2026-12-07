@@ -161,12 +161,12 @@ window.AppUI = (function () {
       : `每闯 1 关解锁 1 张贴纸，点亮 6 关开金色宝箱奖 +5 星星`;
 
     const primaryCta = nextQuest
-      ? `<button class="btn ${nextQuest.btnClass} btn-block" id="btn-hero-start">
-           <span>开始第 ${nextQuest.idx} 关 · ${nextQuest.title}</span>
+      ? `<button class="btn btn-luminous ${nextQuest.btnClass} btn-block" id="btn-hero-start">
+           <span>开启第 ${nextQuest.idx} 关 · ${nextQuest.title}</span>
            ${window.AppIcons.get("arrowRight")}
          </button>`
-      : `<button class="btn btn-gold btn-block" id="btn-hero-vouchers">
-           <span>今日满星！去看看兑换券</span>
+      : `<button class="btn btn-luminous btn-gold btn-block" id="btn-hero-vouchers">
+           <span>今日满星！去兑换奶茶奖励</span>
            ${window.AppIcons.get("arrowRight")}
          </button>`;
 
@@ -209,45 +209,65 @@ window.AppUI = (function () {
     const currentLab = labMeta[activeLab] || labMeta.math;
 
     container.innerHTML = `
-      <!-- 1. Hero 陪伴横幅 + 唯一主焦点按钮 -->
-      <section class="hero-banner">
-        <div class="hero-top">
-          <div class="mascot-wrap">${window.AppIcons.princessMascot(mascotMood)}</div>
-          <div class="hero-speech">
-            <h1 class="hero-greeting">${greeting}</h1>
-            <p class="hero-sub">${subText}</p>
-          </div>
+      <!-- 1. 全景电影级云端水晶城堡穹顶 + 液态玻璃主控制台 -->
+      <section class="castle-hero-wrap">
+        <div class="castle-stage">
+          ${window.AppArtwork.heroCastleScene()}
         </div>
-        <div class="hero-meter-row">
-          <div class="hero-bar-track">
-            <div class="hero-bar-fill" style="width:${Math.max(donePetals ? pct : 4, pct)}%;"></div>
+        <div class="hero-glass-console glass-tilt">
+          <div class="hero-top">
+            <div class="mascot-wrap">${window.AppArtwork.princessPortrait(mascotMood)}</div>
+            <div class="hero-speech">
+              <h1 class="hero-greeting">${greeting}</h1>
+              <p class="hero-sub">${subText}</p>
+            </div>
           </div>
-          <div class="hero-bar-count">${donePetals} / 6 关</div>
+          <div class="hero-meter-row">
+            <div class="hero-bar-track">
+              <div class="hero-bar-fill" style="width:${Math.max(donePetals ? pct : 6, pct)}%;"></div>
+            </div>
+            <div class="hero-bar-count">${donePetals} / 6 关</div>
+          </div>
+          ${primaryCta}
         </div>
-        ${primaryCta}
       </section>
 
-      <!-- 2. Duolingo 3D 触感 6 关蛇形闯关地图 -->
-      <section class="quest-section">
-        <div class="quest-header">
-          <h2 class="quest-title">今日 6 关寻宝地图</h2>
+      <!-- 2. 悬浮于星河中的 6 座 3D 水晶浮岛航线 -->
+      <section class="quest-sky-zone">
+        <div class="quest-sky-head">
+          <h2 class="quest-title">今日 6 关星光浮岛</h2>
           <span class="quest-reward-tag"><span class="chip-svg" style="width:14px;height:14px;">${window.AppIcons.get("star")}</span><span>${allDone ? "宝箱已开 +5" : "全通关奖 +5"}</span></span>
         </div>
 
         <div class="quest-map">
-          <!-- 蛇形连接轨道 -->
+          <!-- 流动银河星轨 -->
           <svg class="quest-path-svg" viewBox="0 0 280 620" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="star-river-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.85"/>
+                <stop offset="50%" stop-color="#F472B6" stop-opacity="0.85"/>
+                <stop offset="100%" stop-color="#FFE066" stop-opacity="0.95"/>
+              </linearGradient>
+              <filter id="river-blur" x="-30%" y="-10%" width="160%" height="120%">
+                <feGaussianBlur stdDeviation="5"/>
+              </filter>
+            </defs>
             <path d="M 140 16 C 140 62, 76 70, 76 114 C 76 158, 140 166, 140 212 C 140 258, 204 266, 204 310 C 204 354, 140 362, 140 408 C 140 454, 76 462, 76 506 C 76 550, 140 562, 140 604"
-                  fill="none" stroke="#E5E7EB" stroke-width="10" stroke-linecap="round" stroke-dasharray="14 12" />
+                  fill="none" stroke="url(#star-river-grad)" stroke-width="14" stroke-opacity="0.28" stroke-linecap="round" filter="url(#river-blur)" />
+            <path class="star-river-flow" d="M 140 16 C 140 62, 76 70, 76 114 C 76 158, 140 166, 140 212 C 140 258, 204 266, 204 310 C 204 354, 140 362, 140 408 C 140 454, 76 462, 76 506 C 76 550, 140 562, 140 604"
+                  fill="none" stroke="url(#star-river-grad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="10 14" />
           </svg>
 
           ${questStates.map(q => `
             <div class="quest-step ${q.pos}">
-              ${q.state === "current" ? `<div class="node-callout">点这里开始</div>` : ""}
-              <button class="quest-node-btn ${q.theme} is-${q.state}" data-quest-id="${q.id}" aria-label="${q.title}">
-                ${q.state === "done" ? window.AppIcons.get("check") : window.AppIcons.get(q.icon)}
-                ${q.state === "done" ? `<span class="node-done-star">${window.AppIcons.get("star")}</span>` : ""}
-              </button>
+              ${q.state === "current" ? `<div class="node-callout">点这里开启魔法</div>` : ""}
+              <div class="node-orbit-wrap">
+                ${q.state === "current" ? `<span class="active-halo-ring" aria-hidden="true"></span>` : ""}
+                <button class="quest-node-btn ${q.theme} is-${q.state}" data-quest-id="${q.id}" aria-label="${q.title}">
+                  ${q.state === "done" ? window.AppIcons.get("check") : window.AppIcons.get(q.icon)}
+                  ${q.state === "done" ? `<span class="node-done-star">${window.AppIcons.get("star")}</span>` : ""}
+                </button>
+              </div>
               <div class="quest-node-label">
                 <div class="quest-node-title">${q.title}</div>
                 <div class="quest-node-sub">${q.sub}</div>
@@ -255,20 +275,20 @@ window.AppUI = (function () {
             </div>
           `).join("")}
 
-          <!-- 终点金色满星宝箱 -->
+          <!-- 终点太阳金冠魔法宝箱 -->
           <div class="quest-step pos-center">
             <button class="quest-chest-btn ${allDone ? "opened" : ""}" id="btn-quest-chest" aria-label="今日满星宝箱">
               ${window.AppIcons.get(allDone ? "chestOpen" : "chestClosed")}
             </button>
             <div class="quest-node-label">
-              <div class="quest-node-title">${allDone ? "满星大宝箱已开启" : "今日满星宝箱"}</div>
+              <div class="quest-node-title">${allDone ? "满星大宝箱已开启" : "太阳金冠满星宝箱"}</div>
               <div class="quest-node-sub">${allDone ? "已获得额外 +5 颗星星" : `还差 ${6 - donePetals} 关解锁 +5 颗星星`}</div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 3. 清爽自由练习舱（分段胶囊切换，做减法不堆按钮） -->
+      <!-- 3. 星穹液态玻璃「自由练习舱」 -->
       <section class="lab-section">
         <div class="lab-head">
           <h2 class="lab-title">自由练习舱</h2>
@@ -281,7 +301,7 @@ window.AppUI = (function () {
         </div>
         <div class="lab-grid">
           ${currentLab.tiles.map((t, idx) => `
-            <button class="lab-tile" data-lab-tile="${idx}">
+            <button class="lab-tile glass-tilt" data-lab-tile="${idx}">
               <span class="lab-tile-icon ${activeLab}">${window.AppIcons.get(t.icon)}</span>
               <span style="min-width:0;">
                 <div class="lab-tile-name">${t.name}</div>
@@ -378,7 +398,7 @@ window.AppUI = (function () {
         <div class="paper-card" style="text-align:center;padding:24px 18px;">
           <div style="width:52px;height:52px;margin:0 auto 10px;">${window.AppIcons.get("lock")}</div>
           <h3 style="margin:0 0 6px;font-size:18px;">爸爸 1 分钟看板</h3>
-          <p style="font-size:13px;color:var(--ink-muted);margin:0 0 16px;">
+          <p style="font-size:13px;color:#CBD5E1;margin:0 0 16px;">
             查看 30 天提分路线、乘法表薄弱红灯、英语生词、自定义兑换券与进度备份<br>（默认家长码：<strong>1234</strong>，进入后可修改）
           </p>
           <div class="form-group">
@@ -437,21 +457,21 @@ window.AppUI = (function () {
           </div>` : ""}
         <div style="font-size:13px;font-weight:800;margin-bottom:4px;">九九乘法表红黄绿热力图（周末 3 分钟抽查红灯）</div>
         ${window.AppGames.renderMulHeatmapHtml(false)}
-        ${mulRedKeys.length > 0 ? `<div style="margin-top:8px;font-size:12.5px;color:var(--danger);font-weight:800;">重点红灯口诀：${mulRedKeys.map(k => k.replace("x", "×")).join("、")}</div>` : ""}
+        ${mulRedKeys.length > 0 ? `<div style="margin-top:8px;font-size:12.5px;color:#FDA4AF;font-weight:800;">重点红灯口诀：${mulRedKeys.map(k => k.replace("x", "×")).join("、")}</div>` : ""}
       </div>
 
       <div class="paper-card">
         <div class="section-title"><span>英语 & 语文薄弱红灯清单</span></div>
-        <div style="font-size:12.5px;font-weight:800;color:var(--english-dark);margin-bottom:6px;">英语红灯生词（${engRedWords.length}）：</div>
+        <div style="font-size:12.5px;font-weight:800;color:#6EE7B7;margin-bottom:6px;">英语红灯生词（${engRedWords.length}）：</div>
         <div class="chip-list" style="margin-bottom:10px;">
           ${engRedWords.length === 0 ? `<span class="chip ok">暂无红灯生词，继续保持</span>` : engRedWords.map(w => `<span class="chip">${w.word} (${w.meaning})</span>`).join("")}
         </div>
-        <div style="font-size:12.5px;font-weight:800;color:var(--chinese-dark);margin-bottom:6px;">语文易错记录（${cnWrongs.length}）：</div>
+        <div style="font-size:12.5px;font-weight:800;color:#DDD6FE;margin-bottom:6px;">语文易错记录（${cnWrongs.length}）：</div>
         <div class="chip-list" style="margin-bottom:10px;">
           ${cnWrongs.length === 0 ? `<span class="chip ok">暂无语文错题记录</span>` : cnWrongs.map(c => `<span class="chip">${escHtml(c.title)} → ${escHtml(c.answer)}</span>`).join("")}
         </div>
         ${st.mathWrong.length > 0 ? `
-          <div style="font-size:12.5px;font-weight:800;color:var(--math-dark);margin-bottom:6px;">数学竖式/同步近期错题：</div>
+          <div style="font-size:12.5px;font-weight:800;color:#7DD3FC;margin-bottom:6px;">数学竖式/同步近期错题：</div>
           <div class="chip-list">
             ${st.mathWrong.slice(0, 8).map(m => `<span class="chip">${escHtml(m.label)} (${escHtml(m.detail)})</span>`).join("")}
           </div>` : ""}
@@ -463,14 +483,14 @@ window.AppUI = (function () {
           <button class="btn btn-primary btn-sm" id="btn-add-voucher">+ 新增券</button>
         </div>
         ${st.voucherTemplates.map(tpl => `
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1.5px dashed var(--border);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1.5px dashed rgba(255,255,255,0.16);">
             <div>
-              <div style="font-size:14.5px;font-weight:800;">${escHtml(tpl.title)}</div>
-              <div style="font-size:12px;color:var(--ink-muted);">需要 ${tpl.cost} 颗星星 · 限时 ${tpl.expireHours || 24} 小时</div>
+              <div style="font-size:14.5px;font-weight:800;color:#FFFFFF;">${escHtml(tpl.title)}</div>
+              <div style="font-size:12px;color:#CBD5E1;">需要 ${tpl.cost} 颗星星 · 限时 ${tpl.expireHours || 24} 小时</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button class="btn btn-soft btn-sm" data-edit-tpl="${tpl.id}">编辑</button>
-              <button class="btn btn-soft btn-sm" style="color:var(--danger);" data-del-tpl="${tpl.id}">删</button>
+              <button class="btn btn-soft btn-sm" style="color:#FDA4AF;" data-del-tpl="${tpl.id}">删</button>
             </div>
           </div>
         `).join("")}
@@ -499,12 +519,12 @@ window.AppUI = (function () {
             <button class="btn btn-gold btn-sm" id="btn-bonus-10">+10 星星 · 考试进步</button>
           </div>
         </div>
-        <div style="border-top:1.5px dashed var(--border);padding-top:12px;margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div style="border-top:1.5px dashed rgba(255,255,255,0.16);padding-top:12px;margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button class="btn btn-soft btn-sm" id="btn-export-backup">复制进度备份码</button>
           <button class="btn btn-soft btn-sm" id="btn-import-backup">恢复进度备份码</button>
         </div>
         <div style="margin-top:10px;">
-          <button class="btn btn-soft btn-sm btn-block" id="btn-reset-all" style="color:var(--danger);">清空试用数据（重新从第1天开始）</button>
+          <button class="btn btn-soft btn-sm btn-block" id="btn-reset-all" style="color:#FDA4AF;">清空试用数据（重新从第1天开始）</button>
         </div>
       </div>
     `;

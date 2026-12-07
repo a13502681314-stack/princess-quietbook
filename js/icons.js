@@ -9,9 +9,9 @@ window.AppIcons = (function () {
 
     star: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.8l2.75 5.58 6.16.9-4.46 4.35 1.05 6.13L12 16.86l-5.5 2.9 1.05-6.13-4.46-4.35 6.16-.9L12 2.8Z" fill="#FFC800" stroke="#D99B00" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 5.7l1.5 3.05" stroke="#FFF6BF" stroke-width="1.8" stroke-linecap="round"/></svg>`,
 
-    soundOn: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5h3.6L13.5 5.5v13l-4.9-4H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 9.5Z" fill="#E5E7EB" stroke="#374151" stroke-width="2" stroke-linejoin="round"/><path d="M16.8 8.8a4.6 4.6 0 0 1 0 6.4M19.3 6.3a8.1 8.1 0 0 1 0 11.4" stroke="#1570EF" stroke-width="2" stroke-linecap="round"/></svg>`,
+    soundOn: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5h3.6L13.5 5.5v13l-4.9-4H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 9.5Z" fill="#E0E7FF" fill-opacity="0.28" stroke="#F8FAFC" stroke-width="2" stroke-linejoin="round"/><path d="M16.8 8.8a4.6 4.6 0 0 1 0 6.4M19.3 6.3a8.1 8.1 0 0 1 0 11.4" stroke="#7DD3FC" stroke-width="2" stroke-linecap="round"/></svg>`,
 
-    soundOff: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5h3.6L13.5 5.5v13l-4.9-4H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 9.5Z" fill="#F3F4F6" stroke="#6B7280" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 9.5l4.5 4.5M21 9.5l-4.5 4.5" stroke="#D92D20" stroke-width="2" stroke-linecap="round"/></svg>`,
+    soundOff: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 9.5h3.6L13.5 5.5v13l-4.9-4H5a1.5 1.5 0 0 1-1.5-1.5v-2A1.5 1.5 0 0 1 5 9.5Z" fill="#94A3B8" fill-opacity="0.2" stroke="#CBD5E1" stroke-width="2" stroke-linejoin="round"/><path d="M16.5 9.5l4.5 4.5M21 9.5l-4.5 4.5" stroke="#FB7185" stroke-width="2" stroke-linecap="round"/></svg>`,
 
     navMap: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2v-13Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4.5v13M15 6.5v13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="11.5" r="2" fill="currentColor"/></svg>`,
 
@@ -51,7 +51,7 @@ window.AppIcons = (function () {
 
     bell: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 16.5h11l-1.2-2.2V10a4.3 4.3 0 1 0-8.6 0v4.3l-1.2 2.2Z" fill="#FFC800" stroke="#92400E" stroke-width="1.9" stroke-linejoin="round"/><path d="M10.2 19a1.9 1.9 0 0 0 3.6 0" stroke="#92400E" stroke-width="1.9" stroke-linecap="round"/></svg>`,
 
-    lock: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" fill="#F3F0FF" stroke="#6D4AFF" stroke-width="2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" stroke="#6D4AFF" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15.2" r="1.4" fill="#6D4AFF"/></svg>`,
+    lock: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5" fill="#C4B5FD" fill-opacity="0.25" stroke="#E9D5FF" stroke-width="2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" stroke="#FFE066" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="15.2" r="1.5" fill="#FFE066"/></svg>`,
 
     arrowRight: `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 

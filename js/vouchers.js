@@ -190,16 +190,17 @@ window.AppVouchers = (function () {
       <section class="flat-section">
         <div class="section-title">
           <span>${escHtml(st.childName)}的限时兑换券</span>
-          <span class="section-badge" style="background:var(--gold-soft);color:var(--gold-ink);border:1.5px solid var(--gold);">当前 ${st.stars} 颗星</span>
+          <span class="section-badge" style="background:rgba(255,209,102,0.22);color:#FFE699;border-color:rgba(255,209,102,0.62);">当前 ${st.stars} 颗星</span>
         </div>
-        <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:12px;">
+        <div style="font-size:12.5px;color:#CBD5E1;margin-bottom:12px;">
           攒星星换实体奖励，兑换后自动倒计时提醒爸爸！可在「爸爸看板」自定义新增券。
         </div>
 
         ${st.voucherTemplates.map(tpl => {
           const canBuy = st.stars >= tpl.cost;
           return `
-            <div class="ticket-card">
+            <div class="ticket-card glass-tilt">
+              <div class="ticket-foil"></div>
               <div class="ticket-head">
                 <div class="ticket-icon">${window.AppIcons.voucherArt(tpl.icon)}</div>
                 <div style="flex:1;min-width:0;">
@@ -210,7 +211,7 @@ window.AppVouchers = (function () {
               <div class="ticket-divider"></div>
               <div class="ticket-meta">
                 <span>需要 <strong>${tpl.cost} 颗星</strong> · 限时 ${tpl.expireHours || 24} 小时</span>
-                <button class="btn ${canBuy ? "btn-primary" : "btn-soft"} btn-sm" data-claim="${tpl.id}">
+                <button class="btn ${canBuy ? "btn-luminous btn-primary" : "btn-soft"} btn-sm" data-claim="${tpl.id}">
                   ${canBuy ? "立即兑换" : `还差 ${tpl.cost - st.stars} 星`}
                 </button>
               </div>
@@ -222,11 +223,12 @@ window.AppVouchers = (function () {
         <div class="section-title">
           <span>待爸爸兑现（${pending.length} 张）</span>
         </div>
-        ${pending.length === 0 ? `<div class="paper-card" style="font-size:13px;color:var(--ink-muted);text-align:center;padding:18px 14px;">暂时没有待兑现的券，快去闯关攒星星换奶茶吧</div>` : ""}
+        ${pending.length === 0 ? `<div class="paper-card" style="font-size:13px;color:#CBD5E1;text-align:center;padding:18px 14px;">暂时没有待兑现的券，快去闯关攒星星换奶茶吧</div>` : ""}
         ${pending.map(v => `
-          <div class="ticket-card pending-ticket">
+          <div class="ticket-card pending-ticket glass-tilt">
+            <div class="ticket-foil"></div>
             <div class="ticket-head">
-              <div class="ticket-icon" style="background:var(--gold-soft);border-color:var(--gold);">${window.AppIcons.voucherArt(v.icon)}</div>
+              <div class="ticket-icon" style="background:#FFFBEB;border-color:#FFD166;">${window.AppIcons.voucherArt(v.icon)}</div>
               <div style="flex:1;min-width:0;">
                 <div class="ticket-title">${escHtml(v.title)}</div>
                 <div class="ticket-sub">核销码：<strong>${v.code}</strong> · 领取于 ${formatDateTime(v.claimedAt)}</div>
@@ -235,7 +237,7 @@ window.AppVouchers = (function () {
             <div class="ticket-divider"></div>
             <div class="ticket-meta">
               <span class="countdown-pill" data-countdown="${v.expireAt}">${formatCountdown(v.expireAt)}</span>
-              <button class="btn btn-primary btn-sm" data-redeem="${v.uid}">爸爸核销盖章</button>
+              <button class="btn btn-gold btn-sm" data-redeem="${v.uid}">爸爸核销盖章</button>
             </div>
             <div class="ticket-actions">
               <button class="btn btn-soft btn-sm" data-copy-wx="${v.uid}">复制发微信</button>
