@@ -196,7 +196,7 @@ window.AppVouchers = (function () {
           const canBuy = st.stars >= tpl.cost;
           const colorTags = ["妃色 · 饮品券", "鹅黄 · 美食券", "天缥 · 藏品券"];
           return `
-            <article class="ticket-card">
+            <article class="ticket-card craft-tilt foil-shimmer">
               <div class="ticket-spine spine-${idx % 3}"></div>
               <div class="ticket-inner">
                 <div class="ticket-head">
@@ -232,7 +232,7 @@ window.AppVouchers = (function () {
         </div>
         ${pending.length === 0 ? `<div class="paper-card" style="margin:0;text-align:center;font-size:13px;color:var(--muted);">暂无待兑现的券，先去闯关攒星星换奶茶吧。</div>` : ""}
         ${pending.map(v => `
-          <article class="ticket-card pending-ticket">
+          <article class="ticket-card pending-ticket craft-tilt foil-shimmer">
             <div class="ticket-spine spine-pending"></div>
             <div class="ticket-inner">
               <div class="ticket-left-group" style="margin-bottom:4px;">

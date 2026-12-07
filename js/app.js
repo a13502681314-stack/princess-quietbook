@@ -202,25 +202,27 @@ window.AppUI = (function () {
     ];
 
     container.innerHTML = `
-      <!-- 1. 绘本封面主插画卡片 + 6朵小花邮票进度 + 唯一主按钮 -->
+      <!-- 1. 5层真3D景深「东方宣纸手工纸雕光影立体剧场盒」+ 6朵小花邮票进度 + 烫金主钮 -->
       <section class="hero-editorial">
-        <div class="cover-card">
-          <div class="cover-art-box">${window.KawaiiArt.coverIllustration(mascotMood)}</div>
-          <div class="cover-info">
-            <h1 class="ed-h1" style="font-size:23px;margin-bottom:5px;">${allDone ? `${escHtml(st.childName)}满星啦` : `${escHtml(st.childName)}的今日六关`}</h1>
-            <p class="ed-lead" style="font-size:12.5px;">${allDone ? "6 朵小花全点亮！额外 +5 颗星星已进账，去挑一杯奶茶吧。" : "闯 1 关解锁 1 张贴纸并点亮小花，满 6 朵额外奖 5 颗星。"}</p>
+        <div class="diorama-book-card">
+          ${window.KawaiiArt.dioramaHero(mascotMood)}
+          <div class="diorama-caption-bar">
+            <div class="diorama-title-row">
+              <h1 class="ed-h1" style="font-size:23px;margin-bottom:0;">${allDone ? `${escHtml(st.childName)}满星啦` : `${escHtml(st.childName)}的今日六关`}</h1>
+              <span class="flower-count-tag">${doneCount} / 6</span>
+            </div>
+            <p class="ed-lead" style="font-size:12.5px;">${allDone ? "6 朵小花全点亮！额外 +5 颗星已进账，去挑一杯香甜奶茶吧。" : "闯 1 关解锁 1 张贴纸并点亮小花，满 6 朵额外奖 5 颗星。"}</p>
             <div class="flower-stamp-row" aria-label="今日小花进度">
-              ${flowerTones.map(f => `<span class="flower-stamp">${window.KawaiiArt.flowerStamp(f.lit, f.tone)}</span>`).join("")}
-              <span class="flower-count-tag">${doneCount}/6</span>
+              ${flowerTones.map(f => `<span class="flower-stamp ${f.lit ? "lit" : ""}">${window.KawaiiArt.flowerStamp(f.lit, f.tone)}</span>`).join("")}
             </div>
           </div>
         </div>
         ${nextQuest
-          ? `<button class="btn btn-primary btn-block" id="btn-hero-start">开始第 ${nextQuest.no} 关 · ${nextQuest.title} →</button>`
-          : `<button class="btn btn-gold btn-block" id="btn-hero-vouchers">今日已满星 · 去兑换奶茶奖励 →</button>`}
+          ? `<button class="btn btn-primary foil-shimmer btn-block" id="btn-hero-start">开始第 ${nextQuest.no} 关 · ${nextQuest.title} →</button>`
+          : `<button class="btn btn-gold foil-shimmer btn-block" id="btn-hero-vouchers">今日已满星 · 去兑换奶茶奖励 →</button>`}
       </section>
 
-      <!-- 2. 中华传统色 × 日系绘本萌物 2×3 闯关色卡 -->
+      <!-- 2. 中华传统色 × 日系绘本萌物 2×3 手工纸艺立体色卡 -->
       <section class="ed-section">
         <div class="section-head-row">
           <h2 class="ed-h2">每日绘本色卡</h2>
@@ -229,7 +231,7 @@ window.AppUI = (function () {
 
         <div class="swatch-grid">
           ${questStates.map(q => `
-            <button class="swatch-card ${q.state === "current" ? "is-current" : ""}" data-quest-id="${q.id}">
+            <button class="swatch-card craft-tilt ${q.state === "current" ? "is-current" : ""}" data-quest-id="${q.id}">
               <div class="swatch-band ${q.tone}">
                 <div class="swatch-band-meta">
                   <span class="swatch-no">${q.no}</span>
@@ -252,7 +254,7 @@ window.AppUI = (function () {
           `).join("")}
         </div>
 
-        <button class="bonus-swatch-bar" id="btn-quest-chest">
+        <button class="bonus-swatch-bar foil-shimmer craft-tilt" id="btn-quest-chest">
           <div class="bonus-swatch-left">
             <span class="bonus-gift-art">${window.KawaiiArt.giftBox()}</span>
             <div>

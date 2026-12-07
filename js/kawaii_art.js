@@ -7,6 +7,155 @@
 window.KawaiiArt = (function () {
   const INK = "#2C2421";
 
+  // 0. 殿堂级首屏：5层真3D景深「东方宣纸手工纸雕光影立体剧场盒」
+  // 日间暖阳斜照丁达尔光束，夜间切至松烟主题时自动点亮暖金纸雕小夜灯背光！
+  function dioramaHero(mood) {
+    const happyEyes = mood === "celebrate";
+    const eyes = happyEyes
+      ? `<path d="M189 124c2.4-3.2 6.2-3.2 8.6 0M213.4 124c2.4-3.2 6.2-3.2 8.6 0" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`
+      : `<circle cx="193.5" cy="123.5" r="3.1" fill="${INK}"/><circle cx="192.5" cy="122.3" r="1.1" fill="#FFF"/><circle cx="217.5" cy="123.5" r="3.1" fill="${INK}"/><circle cx="216.5" cy="122.3" r="1.1" fill="#FFF"/>`;
+    const mouth = mood === "ready"
+      ? `<path d="M202 132c2.2 2.4 4.8 2.4 7 0" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>`
+      : `<path d="M201 131.5c2.4 4 6.6 4 9 0Z" fill="#E48894" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
+
+    return `
+    <div class="diorama-stage" aria-hidden="true">
+      <!-- L0: 纸雕灯箱透光背板（随日夜主题切换暖阳/夜灯背光） -->
+      <div class="diorama-layer layer-sky" data-depth="0.22">
+        <svg viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="dio-sun-day" cx="76%" cy="28%" r="62%">
+              <stop offset="0%" stop-color="#FFF9DC"/>
+              <stop offset="32%" stop-color="#FCE59B" stop-opacity="0.82"/>
+              <stop offset="68%" stop-color="#F5D5D9" stop-opacity="0.58"/>
+              <stop offset="100%" stop-color="#DCE8EC" stop-opacity="0.3"/>
+            </radialGradient>
+            <linearGradient id="dio-ray" x1="330" y1="10" x2="145" y2="215" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFFDF0" stop-opacity="0.55"/>
+              <stop offset="65%" stop-color="#FCE7B0" stop-opacity="0.16"/>
+              <stop offset="100%" stop-color="#FCE7B0" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <rect width="420" height="220" class="dio-sky-base"/>
+          <rect width="420" height="220" fill="url(#dio-sun-day)" class="dio-day-glow"/>
+          <!-- 镂空大圆月/柔光日轮 -->
+          <circle cx="316" cy="58" r="34" class="dio-orb"/>
+          <circle cx="316" cy="58" r="52" class="dio-orb-halo"/>
+          <!-- 斜照丁达尔纸雕光束 -->
+          <polygon points="304,22 365,32 232,220 132,220" fill="url(#dio-ray)" class="dio-rays"/>
+          <!-- 极细烫金星轨装饰环 -->
+          <circle cx="206" cy="118" r="88" fill="none" stroke="currentColor" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="3 5" class="dio-ring"/>
+        </svg>
+      </div>
+
+      <!-- L1: 远景手工剪纸云海与远山（柔和纸层投影） -->
+      <div class="diorama-layer layer-hills" data-depth="0.45">
+        <svg viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice">
+          <path d="M-10 156 Q68 118 148 142 Q226 112 308 138 Q372 118 430 148 L430 225 L-10 225 Z" class="dio-paper-far"/>
+          <path d="M-10 174 Q54 146 116 164 Q178 136 246 160 Q318 138 386 162 L430 154 L430 225 L-10 225 Z" class="dio-paper-mid"/>
+        </svg>
+      </div>
+
+      <!-- L2: 中景镂空透光童话纸雕小城堡 -->
+      <div class="diorama-layer layer-castle" data-depth="0.68">
+        <svg viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice">
+          <!-- 左侧远景小塔 -->
+          <g class="dio-castle-left">
+            <rect x="64" y="106" width="28" height="72" class="dio-paper-ivory"/>
+            <polygon points="78,76 58,108 98,108" class="dio-roof-blue"/>
+            <rect x="74" y="122" width="8" height="13" rx="4" class="dio-win"/>
+            <line x1="78" y1="68" x2="78" y2="78" stroke="${INK}" stroke-width="1.3"/>
+            <polygon points="78,68 90,72 78,76" fill="#E89AA4"/>
+          </g>
+          <!-- 右侧远景小塔 -->
+          <g class="dio-castle-right">
+            <rect x="322" y="102" width="30" height="76" class="dio-paper-ivory"/>
+            <polygon points="337,70 316,104 358,104" class="dio-roof-rose"/>
+            <rect x="333" y="118" width="8" height="14" rx="4" class="dio-win"/>
+            <rect x="333" y="140" width="8" height="12" rx="4" class="dio-win"/>
+          </g>
+          <!-- 城堡中景拱墙与双子尖塔 -->
+          <rect x="112" y="114" width="190" height="74" class="dio-paper-soft"/>
+          <rect x="122" y="92" width="34" height="86" class="dio-paper-ivory"/>
+          <polygon points="139,62 117,94 161,94" class="dio-roof-rose"/>
+          <rect x="135" y="108" width="8" height="14" rx="4" class="dio-win"/>
+
+          <rect x="258" y="92" width="34" height="86" class="dio-paper-ivory"/>
+          <polygon points="275,62 253,94 297,94" class="dio-roof-blue"/>
+          <rect x="271" y="108" width="8" height="14" rx="4" class="dio-win"/>
+          <!-- 中央高塔尖顶 -->
+          <polygon points="206,30 184,78 228,78" class="dio-roof-rose"/>
+          <rect x="190" y="76" width="32" height="40" class="dio-paper-ivory"/>
+          <path d="M206 18l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2L206 18Z" fill="#F8DF72" stroke="${INK}" stroke-width="1"/>
+        </svg>
+      </div>
+
+      <!-- L3: 主角立体浮雕层 —— 精绘小公主抱着布丁小猫摊开魔法书 -->
+      <div class="diorama-layer layer-hero" data-depth="0.95">
+        <svg viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice">
+          <!-- 主角背后象牙宣纸立体光晕圆盘 -->
+          <circle cx="206" cy="134" r="64" class="dio-medallion"/>
+
+          <!-- 双丸子头与丝带蝴蝶结 -->
+          <circle cx="174" cy="112" r="13.5" fill="#5A4036" stroke="${INK}" stroke-width="2"/>
+          <circle cx="238" cy="112" r="13.5" fill="#5A4036" stroke="${INK}" stroke-width="2"/>
+          <path d="M176 99l9 6.5-9 5.5v-12Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M236 99l-9 6.5 9 5.5v-12Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M176 122c0-18 13-30 30-30s30 12 30 30v30c0 8-9 13-30 13s-30-5-30-13v-30Z" fill="#5A4036" stroke="${INK}" stroke-width="2"/>
+
+          <!-- 妃色丝绸公主小礼服 -->
+          <path d="M176 172c5-14 15-20 30-20s25 6 30 20v36h-60v-36Z" fill="#E99FA9" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M192 154l14 11 14-11c-4-1.5-9-2.5-14-2.5s-10 1-14 2.5Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="206" cy="164" r="3" fill="#F8DF72" stroke="${INK}" stroke-width="1.3"/>
+
+          <!-- 圆润小脸蛋与立体刘海 -->
+          <ellipse cx="206" cy="124" rx="23.5" ry="21.5" fill="#FFF2E7" stroke="${INK}" stroke-width="2"/>
+          <path d="M183 118c4.5-12 13-17.5 23-17.5s18.5 5.5 23 17.5c-5.5-2.5-10.5-6-15-10.5-3 5-8 8.5-13.5 9.8-5 1.1-12 1.5-17.5.7Z" fill="#5A4036" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+
+          <!-- 鎏金立体小皇冠 -->
+          <path d="M192 100.5L195.2 86.5L201.8 93.2L206 83L210.2 93.2L216.8 86.5L220 100.5Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <circle cx="206" cy="94.5" r="2.2" fill="#C95965"/>
+
+          <!-- 柔和桃红腮红与星眸 -->
+          <ellipse cx="188" cy="129.5" rx="4.6" ry="2.6" fill="#F0A0AB" opacity="0.72"/>
+          <ellipse cx="224" cy="129.5" rx="4.6" ry="2.6" fill="#F0A0AB" opacity="0.72"/>
+          ${eyes}
+          ${mouth}
+
+          <!-- 手中摊开的精装安静书 + 怀中布丁猫 -->
+          <path d="M162 174h44v28h-44v-28ZM206 174h44v28h-44v-28Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+          <path d="M172 184h22M172 191h16" stroke="#B2A599" stroke-width="1.7" stroke-linecap="round"/>
+          <!-- 布丁小猫 -->
+          <path d="M220 160l3.5-9.5 7 6h10l7-6 3.5 9.5c2 3.8 2 10-1.8 14.2-3 3.5-8 4.8-13.7 4.8s-10.7-1.3-13.7-4.8C218 170 218 163.8 220 160Z" fill="#FBE8C2" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M232 156v4.8M236.5 156v4" stroke="#D99B4E" stroke-width="1.7" stroke-linecap="round"/>
+          <circle cx="229.5" cy="166.5" r="1.7" fill="${INK}"/><circle cx="240.5" cy="166.5" r="1.7" fill="${INK}"/>
+          <path d="M233.2 169.8c1.2 1.4 2.4 1.4 3.6 0" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+
+          <!-- 小公主身旁悬浮的小星星与花朵贴片 -->
+          <path d="M148 134l2.2 5.2 5.2 2.2-5.2 2.2-2.2 5.2-2.2-5.2-5.2-2.2 5.2-2.2L148 134Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round" class="dio-twinkle"/>
+          <path d="M270 122l1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8L270 122Z" fill="#F2D2D6" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round" class="dio-twinkle-alt"/>
+        </svg>
+      </div>
+
+      <!-- L4: 前景镂空立体纸雕花窗边框与垂落樱花枝（营造强烈裸眼 3D 影盒纵深！） -->
+      <div class="diorama-layer layer-frame" data-depth="1.28">
+        <svg viewBox="0 0 420 220" preserveAspectRatio="xMidYMid slice">
+          <!-- 左右两侧柔美剪纸花窗压框 -->
+          <path d="M0 0h420v220H0V0Zm34 18C26 18 20 24 20 32v162c0 8 6 14 14 14h352c8 0 14-6 14-14V32c0-8-6-14-14-14H34Z" class="dio-frame-cut" fill-rule="evenodd"/>
+          <!-- 左上轻垂樱花纸雕枝 -->
+          <path d="M14 26 Q54 34 86 58" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="46" cy="36" r="8" fill="#F3DCE0" stroke="${INK}" stroke-width="1.3"/>
+          <circle cx="46" cy="36" r="2.2" fill="#F8DF72"/>
+          <circle cx="72" cy="50" r="6.5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.2"/>
+          <circle cx="72" cy="50" r="1.8" fill="#E89AA4"/>
+          <!-- 前景底部两朵剪纸白云托底 -->
+          <path d="M-8 220 Q28 182 78 196 Q114 186 146 220 Z" class="dio-paper-front"/>
+          <path d="M278 220 Q314 184 358 196 Q392 184 428 220 Z" class="dio-paper-front"/>
+        </svg>
+      </div>
+    </div>`;
+  }
+
   // 1. 绘本封面主插画：小公主抱着布丁小猫翻开魔法书（日系温柔扁平绘本风）
   function coverIllustration(mood) {
     const happyEyes = mood === "celebrate";
@@ -298,6 +447,7 @@ window.KawaiiArt = (function () {
   }
 
   return {
+    dioramaHero,
     coverIllustration,
     questMascot: (id) => QUEST_MASCOTS[id] || QUEST_MASCOTS.q1,
     giftBox: () => GIFT_BOX,
