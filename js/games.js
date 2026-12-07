@@ -1,0 +1,1135 @@
+/* =========================================================
+ * games.js — 语数英三科微闯关引擎
+ * 含：九九乘法彩虹热力图爆破、竖式分步亮灯板、混合运算两步法、
+ *     英语听音/对话/积木拼词/点读卡、语文拼音字词/古诗/多音字
+ * ========================================================= */
+
+window.AppGames = (function () {
+  let activeGame = null;
+  let onFinishCallback = null;
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // 生成九九乘法温柔拆解提示
+  function mulBreakTip(a, b) {
+    const ans = a * b;
+    if (b > 2) {
+      return `小魔法提示：先想 ${a} × ${b - 1} = ${a * (b - 1)}，再多加一个 ${a}，就是 ${a * (b - 1)} + ${a} = ${ans}！`;
+    }
+    return `小魔法提示：${a} × ${b} 就是 ${b} 个 ${a} 相加，等于 ${ans}！`;
+  }
+
+  // ---- 题目构造器 ----
+  function buildMulQuestions(count, singlePair) {
+    const st = window.AppStore.getState();
+    const pairs = [];
+    if (singlePair) {
+      pairs.push(singlePair);
+    } else {
+      const red = [];
+      const yellow = [];
+      const fresh = [];
+      const green = [];
+      for (let a = 2; a <= 9; a++) {
+        for (let b = a; b <= 9; b++) {
+          const rec = st.mulMatrix[`${a}x${b}`];
+          const item = Math.random() < 0.5 ? [a, b] : [b, a];
+          if (!rec) fresh.push(item);
+          else if (rec.status === "red") red.push(item);
+          else if (rec.status === "yellow") yellow.push(item);
+          else green.push(item);
+        }
+      }
+      const ordered = [...shuffle(red), ...shuffle(yellow), ...shuffle(fresh), ...shuffle(green)];
+      for (let i = 0; i < Math.min(count, ordered.length); i++) pairs.push(ordered[i]);
+    }
+    return pairs.map(([a, b]) => {
+      const ans = a * b;
+      const distractors = new Set([ans]);
+      const candidates = [ans + a, ans - a, ans + b, ans - b, ans + 1, ans - 1, ans + 10, (a + 1) * b, a * (b - 1)];
+      shuffle(candidates).forEach(v => {
+        if (v > 0 && v !== ans && distractors.size < 4) distractors.add(v);
+      });
+      while (distractors.size < 4) distractors.add(randInt(4, 81));
+      return {
+        type: "mul",
+        a,
+        b,
+        answer: ans,
+        options: shuffle(Array.from(distractors)),
+        tip: mulBreakTip(a, b)
+      };
+    });
+  }
+
+  // 生成竖式分步题目（3位进位加 / 3位退位减 / 2-3位乘1位 / 两位数除以1位）
+  function buildVerticalQuestions(kind) {
+    const list = [];
+    const modes = kind === "mix" ? ["add", "sub", "mul", "div"] : [kind, kind, kind, kind];
+    modes.forEach(m => {
+      if (m === "add") {
+        // 保证至少一次进位
+        let a = randInt(125, 689);
+        let b = randInt(136, 398);
+        if ((a % 10) + (b % 10) < 10) a = Math.floor(a / 10) * 10 + randInt(6, 9);
+        list.push(makeAddSteps(a, b));
+      } else if (m === "sub") {
+        // 保证至少一次退位
+        let a = randInt(312, 854);
+        let b = randInt(127, a - 45);
+        if ((a % 10) >= (b % 10)) {
+          a = Math.floor(a / 10) * 10 + randInt(0, 4);
+          b = Math.floor(b / 10) * 10 + randInt(6, 9);
+          if (b >= a) a += 200;
+        }
+        list.push(makeSubSteps(a, b));
+      } else if (m === "mul") {
+        const a = Math.random() < 0.55 ? randInt(23, 89) : randInt(114, 248);
+        const b = randInt(3, 8);
+        list.push(makeMulSteps(a, b));
+      } else {
+        // 北师大三上整除拆分法（如 48÷4, 63÷3, 84÷2, 96÷3, 56÷7）
+        const divs = [
+          { a: 48, b: 4, tens: 40, ones: 8 },
+          { a: 63, b: 3, tens: 60, ones: 3 },
+          { a: 84, b: 2, tens: 80, ones: 4 },
+          { a: 69, b: 3, tens: 60, ones: 9 },
+          { a: 88, b: 4, tens: 80, ones: 8 },
+          { a: 46, b: 2, tens: 40, ones: 6 },
+          { a: 93, b: 3, tens: 90, ones: 3 },
+          { a: 84, b: 4, tens: 80, ones: 4 }
+        ];
+        const d = divs[randInt(0, divs.length - 1)];
+        const ans = d.a / d.b;
+        const opts = shuffle([ans, ans + 2, ans - 2, ans + 10].filter(x => x > 0));
+        list.push({
+          type: "div_split",
+          a: d.a,
+          b: d.b,
+          tens: d.tens,
+          ones: d.ones,
+          answer: ans,
+          options: Array.from(new Set(opts)),
+          tip: `拆分小魔法：把 ${d.a} 拆成 ${d.tens} 和 ${d.ones}；${d.tens} ÷ ${d.b} = ${d.tens / d.b}，${d.ones} ÷ ${d.b} = ${d.ones / d.b}，合起来就是 ${ans}！`
+        });
+      }
+    });
+    return list;
+  }
+
+  function makeAddSteps(a, b) {
+    const sum = a + b;
+    const sumStr = String(sum);
+    const cols = sumStr.length;
+    const aDigits = String(a).padStart(cols, " ").split("");
+    const bDigits = String(b).padStart(cols, " ").split("");
+    const steps = [];
+    let carry = 0;
+    for (let pos = cols - 1; pos >= 0; pos--) {
+      const da = aDigits[pos] === " " ? 0 : Number(aDigits[pos]);
+      const db = bDigits[pos] === " " ? 0 : Number(bDigits[pos]);
+      const total = da + db + carry;
+      const digit = total % 10;
+      const nextCarry = Math.floor(total / 10);
+      const placeNames = ["个位", "十位", "百位", "千位"];
+      const pName = placeNames[cols - 1 - pos] || "高位";
+      const explain = carry > 0
+        ? `${pName}：${da} + ${db} + 进位${carry} = ${total}${nextCarry ? `，写 ${digit} 向前进 ${nextCarry}` : `，写 ${digit}`}`
+        : `${pName}：${da} + ${db} = ${total}${nextCarry ? `，写 ${digit} 向前进 ${nextCarry}` : `，写 ${digit}`}`;
+      steps.push({ pos, expected: digit, carryIn: carry, carryOut: nextCarry, pName, explain });
+      carry = nextCarry;
+    }
+    return { type: "vertical", op: "+", a, b, answer: sum, cols, aDigits, bDigits, steps, stepIdx: 0, filled: {}, carries: {}, borrows: {} };
+  }
+
+  function makeSubSteps(a, b) {
+    const diff = a - b;
+    const cols = String(a).length;
+    const aDigits = String(a).padStart(cols, " ").split("");
+    const bDigits = String(b).padStart(cols, " ").split("");
+    const diffStr = String(diff).padStart(cols, "0");
+    const steps = [];
+    let borrow = 0;
+    for (let pos = cols - 1; pos >= 0; pos--) {
+      const rawA = aDigits[pos] === " " ? 0 : Number(aDigits[pos]);
+      const db = bDigits[pos] === " " ? 0 : Number(bDigits[pos]);
+      let curA = rawA - borrow;
+      let nextBorrow = 0;
+      if (curA < db) {
+        curA += 10;
+        nextBorrow = 1;
+      }
+      const digit = curA - db;
+      const placeNames = ["个位", "十位", "百位", "千位"];
+      const pName = placeNames[cols - 1 - pos] || "高位";
+      let explain = `${pName}：`;
+      if (borrow > 0) explain += `先减掉被借走的 1，`;
+      if (nextBorrow > 0) {
+        explain += `不够减 ${db}，向前一位借 1 当 10，用 ${curA} - ${db} = ${digit}`;
+      } else {
+        explain += `${curA} - ${db} = ${digit}`;
+      }
+      // 跳过最高位为 0 的前导零（只要不是个位）
+      if (pos === 0 && digit === 0 && diffStr[0] === "0") {
+        // 不要求填最高位前导 0
+      } else {
+        steps.push({ pos, expected: digit, borrowIn: borrow, borrowOut: nextBorrow, pName, explain });
+      }
+      borrow = nextBorrow;
+    }
+    return { type: "vertical", op: "-", a, b, answer: diff, cols, aDigits, bDigits, steps, stepIdx: 0, filled: {}, carries: {}, borrows: {} };
+  }
+
+  function makeMulSteps(a, b) {
+    const prod = a * b;
+    const cols = String(prod).length;
+    const aDigits = String(a).padStart(cols, " ").split("");
+    const bDigits = String(b).padStart(cols, " ").split("");
+    const steps = [];
+    let carry = 0;
+    for (let pos = cols - 1; pos >= 0; pos--) {
+      const da = aDigits[pos] === " " ? 0 : Number(aDigits[pos]);
+      const total = da * b + carry;
+      const digit = total % 10;
+      const nextCarry = Math.floor(total / 10);
+      const placeNames = ["个位", "十位", "百位", "千位"];
+      const pName = placeNames[cols - 1 - pos] || "高位";
+      let explain;
+      if (aDigits[pos] === " ") {
+        explain = `${pName}：直接落下来进位的 ${carry}`;
+      } else {
+        explain = carry > 0
+          ? `${pName}：${da} × ${b} + 进位${carry} = ${total}${nextCarry ? `，写 ${digit} 进 ${nextCarry}` : `，写 ${digit}`}`
+          : `${pName}：${da} × ${b} = ${total}${nextCarry ? `，写 ${digit} 进 ${nextCarry}` : `，写 ${digit}`}`;
+      }
+      steps.push({ pos, expected: digit, carryIn: carry, carryOut: nextCarry, pName, explain });
+      carry = nextCarry;
+    }
+    return { type: "vertical", op: "×", a, b, answer: prod, cols, aDigits, bDigits, steps, stepIdx: 0, filled: {}, carries: {}, borrows: {} };
+  }
+
+  function buildMathSyncQuestions() {
+    const mixed = shuffle(window.APP_DATA.mathMixedOrder).slice(0, 3).map(m => ({
+      type: "mixed_order",
+      stage: 1, // 1=选先算哪步，2=选最终答案
+      ...m,
+      finalOptions: shuffle([m.finalVal, m.finalVal + 6, Math.max(1, m.finalVal - 5), m.firstVal + 10])
+    }));
+    const syncs = shuffle(window.APP_DATA.mathSyncQuestions).slice(0, 3).map(s => ({
+      type: "mcq_math",
+      ...s,
+      options: shuffle(s.options)
+    }));
+    return [...mixed, ...syncs];
+  }
+
+  // ---- 英语题目构造器（优先抽红灯词 + 本周单元词） ----
+  function pickEnglishWords(count, unitFilter) {
+    const st = window.AppStore.getState();
+    let pool = window.APP_DATA.englishWords.slice();
+    if (unitFilter && unitFilter.length) {
+      const sub = pool.filter(w => unitFilter.includes(w.unit));
+      if (sub.length >= count) pool = sub;
+    }
+    const red = pool.filter(w => st.engMastery[w.id]?.status === "red");
+    const fresh = pool.filter(w => !st.engMastery[w.id]);
+    const rest = pool.filter(w => st.engMastery[w.id] && st.engMastery[w.id].status !== "red");
+    const ordered = [...shuffle(red), ...shuffle(fresh), ...shuffle(rest)];
+    return ordered.slice(0, count);
+  }
+
+  function buildEngListenQuestions(count) {
+    const week = window.AppStore.getCurrentPlanWeek();
+    const targets = pickEnglishWords(count, week.engUnits);
+    const all = window.APP_DATA.englishWords;
+    return targets.map((w, idx) => {
+      const others = shuffle(all.filter(x => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
+      return {
+        type: idx % 2 === 0 ? "eng_listen_pic" : "eng_pic_word",
+        wordObj: w,
+        options: shuffle([w, ...others])
+      };
+    });
+  }
+
+  function buildEngDialogueQuestions(count) {
+    const week = window.AppStore.getCurrentPlanWeek();
+    let pool = window.APP_DATA.englishDialogues.filter(d => week.engUnits.includes(d.unit));
+    if (pool.length < count) pool = window.APP_DATA.englishDialogues;
+    return shuffle(pool).slice(0, count).map(d => ({
+      type: "eng_dialogue",
+      ...d,
+      options: shuffle(d.options)
+    }));
+  }
+
+  function buildEngSpellQuestions(count) {
+    const week = window.AppStore.getCurrentPlanWeek();
+    // 优先选 3-6 个字母的词，降低三年级女孩挫败感
+    let pool = pickEnglishWords(18, week.engUnits).filter(w => /^[a-z]{3,7}$/i.test(w.word));
+    if (pool.length < count) pool = window.APP_DATA.englishWords.filter(w => /^[a-z]{3,7}$/i.test(w.word));
+    return pool.slice(0, count).map(w => {
+      const letters = w.word.toLowerCase().split("");
+      const tiles = shuffle(letters.map((ch, idx) => ({ id: idx, ch })));
+      return {
+        type: "eng_spell",
+        wordObj: w,
+        letters,
+        tiles,
+        picked: [] // array of tile ids
+      };
+    });
+  }
+
+  // ---- 语文题目构造器 ----
+  function buildCnVocabQuestions(count) {
+    const st = window.AppStore.getState();
+    const all = window.APP_DATA.chineseVocab;
+    const wrongFirst = all.filter(v => st.cnWrong[v.id]);
+    const rest = all.filter(v => !st.cnWrong[v.id]);
+    const picked = [...shuffle(wrongFirst), ...shuffle(rest)].slice(0, count);
+    return picked.map(v => ({
+      type: "cn_vocab",
+      ...v,
+      options: shuffle(v.options)
+    }));
+  }
+
+  function buildCnPoemQuestions(count) {
+    return shuffle(window.APP_DATA.chinesePoems).slice(0, count).map(p => ({
+      type: "cn_poem",
+      ...p,
+      options: shuffle(p.options)
+    }));
+  }
+
+  function buildCnPolyQuestions(count) {
+    return shuffle(window.APP_DATA.chinesePolyphones).slice(0, count).map(p => ({
+      type: "cn_poly",
+      ...p,
+      options: shuffle(p.options)
+    }));
+  }
+
+  // ---- 启动入口 ----
+  function start(mode, opts, onFinish) {
+    onFinishCallback = onFinish || function () {};
+    let subject = "math";
+    let title = "";
+    let questions = [];
+
+    if (mode === "math_mul") {
+      subject = "math";
+      title = opts && opts.singlePair ? `口诀专项 ${opts.singlePair[0]}×${opts.singlePair[1]}` : "九九乘法彩虹爆破";
+      questions = buildMulQuestions(opts && opts.singlePair ? 1 : 6, opts && opts.singlePair);
+    } else if (mode === "math_vertical") {
+      subject = "math";
+      const labelMap = { mix: "竖式分步亮灯板（综合）", add: "三位数进位加法竖式", sub: "三位数退位减法竖式", mul: "多位数乘一位数竖式" };
+      title = labelMap[(opts && opts.kind) || "mix"] || "竖式分步亮灯板";
+      questions = buildVerticalQuestions((opts && opts.kind) || "mix");
+    } else if (mode === "math_sync") {
+      subject = "math";
+      title = "三上同步（混合运算+小数测量）";
+      questions = buildMathSyncQuestions();
+    } else if (mode === "eng_listen") {
+      subject = "english";
+      title = "英语听音认图大冒险";
+      questions = buildEngListenQuestions(6);
+    } else if (mode === "eng_dialogue") {
+      subject = "english";
+      title = "英语情景问答小剧场";
+      questions = buildEngDialogueQuestions(6);
+    } else if (mode === "eng_spell") {
+      subject = "english";
+      title = "字母积木拼词魔法";
+      questions = buildEngSpellQuestions(5);
+    } else if (mode === "cn_vocab") {
+      subject = "chinese";
+      title = "看拼音选字词小侦探";
+      questions = buildCnVocabQuestions(6);
+    } else if (mode === "cn_poem") {
+      subject = "chinese";
+      title = "古诗与日积月累接龙";
+      questions = buildCnPoemQuestions(6);
+    } else if (mode === "cn_poly") {
+      subject = "chinese";
+      title = "多音字读音大挑战";
+      questions = buildCnPolyQuestions(5);
+    }
+
+    activeGame = {
+      mode,
+      subject,
+      title,
+      questions,
+      index: 0,
+      firstTryCorrect: 0,
+      hadWrongOnCurrent: false,
+      questionStartAt: Date.now(),
+      hintText: "",
+      hintGood: false,
+      locked: false,
+      singlePractice: !!(opts && opts.singlePair)
+    };
+
+    renderStage();
+  }
+
+  function closeStage() {
+    const el = document.getElementById("game-overlay");
+    if (el) el.remove();
+    activeGame = null;
+    if (onFinishCallback) onFinishCallback(false);
+  }
+
+  function ensureOverlay() {
+    let el = document.getElementById("game-overlay");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "game-overlay";
+      el.className = "game-overlay";
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function renderStage() {
+    if (!activeGame) return;
+    const overlay = ensureOverlay();
+    const g = activeGame;
+    if (g.index >= g.questions.length) {
+      renderComplete(overlay);
+      return;
+    }
+
+    const q = g.questions[g.index];
+    const pct = Math.round((g.index / g.questions.length) * 100);
+    let bodyHtml = "";
+
+    if (q.type === "mul") {
+      bodyHtml = `
+        <span class="q-tag">⚡ 九九乘法口诀 · 反应越快越绿哦</span>
+        <div class="q-big-expr">${q.a} × ${q.b} = ?</div>
+        <div class="options-grid">
+          ${q.options.map(v => `<button class="option-btn" data-action="ans-mul" data-val="${v}">${v}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "vertical") {
+      bodyHtml = renderVerticalHtml(q);
+    } else if (q.type === "div_split") {
+      bodyHtml = `
+        <span class="q-tag">✂️ 除法拆分小魔法（北师大三上）</span>
+        <div class="q-big-expr">${q.a} ÷ ${q.b} = ?</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">悄悄提示：可以把 ${q.a} 拆成 ${q.tens} 和 ${q.ones} 分别除以 ${q.b} 再相加</div>
+        <div class="options-grid">
+          ${q.options.map(v => `<button class="option-btn" data-action="ans-div" data-val="${v}">${v}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "mixed_order") {
+      if (q.stage === 1) {
+        bodyHtml = `
+          <span class="q-tag">🚦 第1步：先点选「应该先算哪一步」？</span>
+          <div class="q-big-expr" style="font-size:30px;">${escHtml(q.expr)}</div>
+          <div class="options-grid">
+            ${q.stepChoices.map(s => `<button class="option-btn" data-action="ans-mixed-step" data-val="${escHtml(s)}">先算 ${escHtml(s)}</button>`).join("")}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">✨ 第2步：先算 ${escHtml(q.firstStep)} = ${q.firstVal}，最后等于几？</span>
+          <div class="q-big-expr" style="font-size:30px;">${escHtml(q.expr)} = ?</div>
+          <div class="options-grid">
+            ${q.finalOptions.map(v => `<button class="option-btn" data-action="ans-mixed-final" data-val="${v}">${v}</button>`).join("")}
+          </div>
+        `;
+      }
+    } else if (q.type === "mcq_math") {
+      bodyHtml = `
+        <span class="q-tag">📐 北师大三上 · ${escHtml(q.unit)}</span>
+        <div class="q-text centered">${escHtml(q.q)}</div>
+        <div class="options-grid">
+          ${q.options.map(o => `<button class="option-btn" data-action="ans-math-mcq" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "eng_listen_pic") {
+      const w = q.wordObj;
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">🔊 听声音，点出正确的图片 (${escHtml(w.unitName)})</span>
+        <div class="audio-row">
+          <button class="btn btn-mint" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 听单词</button>
+          <button class="btn btn-soft" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🐢 慢速读</button>
+        </div>
+        <div style="font-size:13px;color:var(--text-muted);">提示音标：${escHtml(w.phonetic)}</div>
+        <div class="options-grid">
+          ${q.options.map(o => `
+            <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
+              <span class="opt-emoji">${o.emoji}</span>
+              <span class="opt-sub">${escHtml(o.meaning)}</span>
+            </button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "eng_pic_word") {
+      const w = q.wordObj;
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">👀 看图选英语单词 (${escHtml(w.unitName)})</span>
+        <div style="font-size:56px;line-height:1.2;margin:6px 0;">${w.emoji}</div>
+        <div style="font-size:17px;font-weight:800;margin-bottom:8px;">${escHtml(w.meaning)}</div>
+        <div class="audio-row">
+          <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🔊 听一下读音提示</button>
+        </div>
+        <div class="options-grid">
+          ${q.options.map(o => `
+            <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
+              <span>${escHtml(o.word)}</span>
+              <span class="opt-sub">${escHtml(o.phonetic)}</span>
+            </button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "eng_dialogue") {
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">💬 Unit ${q.unit} 课本情景对话</span>
+        <div class="q-text centered" style="font-size:20px;color:var(--mint-dark);">“${escHtml(q.prompt)}”</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">（${escHtml(q.promptCn)}）怎么礼貌回答？</div>
+        <div class="audio-row">
+          <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(q.prompt)}" data-slow="0">🔊 听句子</button>
+          <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(q.prompt)}" data-slow="1">🐢 慢读</button>
+        </div>
+        <div class="options-grid one-col">
+          ${q.options.map(o => `<button class="option-btn" style="font-size:16px;" data-action="ans-eng-dlg" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "eng_spell") {
+      const w = q.wordObj;
+      const slots = q.letters.map((_, idx) => {
+        const tileId = q.picked[idx];
+        const tile = tileId !== undefined ? q.tiles.find(t => t.id === tileId) : null;
+        return `<div class="letter-slot ${tile ? "filled" : ""}" data-action="unpick-letter" data-idx="${idx}">${tile ? escHtml(tile.ch) : ""}</div>`;
+      }).join("");
+      const pool = q.tiles.map(t => {
+        const used = q.picked.includes(t.id);
+        return `<button class="letter-tile ${used ? "used" : ""}" data-action="pick-letter" data-tid="${t.id}">${escHtml(t.ch)}</button>`;
+      }).join("");
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">🧩 字母积木拼词 (${escHtml(w.unitName)})</span>
+        <div style="font-size:48px;line-height:1.15;margin:4px 0;">${w.emoji}</div>
+        <div style="font-size:18px;font-weight:800;">${escHtml(w.meaning)} <span style="font-size:13px;color:var(--text-muted);">${escHtml(w.phonetic)}</span></div>
+        <div class="audio-row">
+          <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 听发音</button>
+          <button class="btn btn-soft btn-sm" data-action="spell-hint">💡 偷看第1个字母</button>
+        </div>
+        <div class="letter-slots">${slots}</div>
+        <div class="letter-pool">${pool}</div>
+      `;
+    } else if (q.type === "cn_vocab") {
+      const chars = q.word.split("").map((ch, idx) =>
+        idx === q.maskIndex ? `<span class="q-mask-blank">?</span>` : ch
+      ).join("");
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--indigo-soft);color:var(--indigo-dark);">✍️ 第 ${q.unit} 单元 · 看拼音选对字</span>
+        <div class="q-pinyin">${escHtml(q.pinyin)}</div>
+        <div class="q-mask-word">${chars}</div>
+        <div class="options-grid">
+          ${q.options.map(o => `<button class="option-btn" style="font-size:26px;" data-action="ans-cn-vocab" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "cn_poem") {
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--indigo-soft);color:var(--indigo-dark);">📜 ${escHtml(q.source)}</span>
+        <div class="q-text">${escHtml(q.prompt)}</div>
+        <div class="options-grid one-col">
+          ${q.options.map(o => `<button class="option-btn" style="font-size:17px;" data-action="ans-cn-poem" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "cn_poly") {
+      const highlighted = escHtml(q.sentence).replace(/【(.+?)】/, '<span style="color:var(--peach-dark);background:var(--peach-soft);padding:1px 6px;border-radius:8px;">$1</span>');
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--indigo-soft);color:var(--indigo-dark);">🔤 多音字小达人（第 ${q.unit} 单元）</span>
+        <div class="q-text">${highlighted}</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">这句话里「${escHtml(q.char)}」应该读哪个音？</div>
+        <div class="options-grid">
+          ${q.options.map(o => `<button class="option-btn" style="font-size:22px;" data-action="ans-cn-poly" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
+    }
+
+    overlay.innerHTML = `
+      <div class="game-container">
+        <div class="game-topbar">
+          <button class="btn btn-soft btn-sm" id="btn-exit-game">✕ 退出</button>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:13px;font-weight:800;color:var(--text-muted);min-width:44px;text-align:right;">${g.index + 1}/${g.questions.length}</div>
+        </div>
+        <div style="font-size:14px;font-weight:800;color:var(--text-muted);margin-bottom:8px;text-align:center;">${escHtml(g.title)}</div>
+        <div class="game-question-card">
+          ${bodyHtml}
+          ${g.hintText ? `<div class="hint-box ${g.hintGood ? "good" : ""}">${escHtml(g.hintText)}</div>` : ""}
+        </div>
+      </div>
+    `;
+
+    bindStageEvents(overlay);
+
+    // 英语听音题自动朗读一次
+    if ((q.type === "eng_listen_pic" || q.type === "eng_spell") && !g.hintText) {
+      setTimeout(() => window.AppSound.speakEnglish(q.wordObj.word, false), 220);
+    }
+  }
+
+  function renderVerticalHtml(q) {
+    const curStep = q.steps[q.stepIdx];
+    const opLabel = q.op === "+" ? "进位加法竖式" : q.op === "-" ? "退位减法竖式" : "乘法竖式";
+    const carryCells = [];
+    for (let c = 0; c < q.cols; c++) {
+      let badge = "";
+      if (q.carries[c]) badge = `<span class="carry-badge">+${q.carries[c]}</span>`;
+      else if (q.borrows[c]) badge = `<span class="borrow-dot" title="被借走1"></span>`;
+      carryCells.push(`<div class="v-cell carry-row">${badge}</div>`);
+    }
+    const rowA = q.aDigits.map(d => `<div class="v-cell">${d === " " ? "" : d}</div>`).join("");
+    const rowB = q.bDigits.map(d => `<div class="v-cell">${d === " " ? "" : d}</div>`).join("");
+    const rowAns = [];
+    for (let c = 0; c < q.cols; c++) {
+      const isFilled = q.filled[c] !== undefined;
+      const isActive = curStep && curStep.pos === c;
+      const cls = isFilled ? "done" : (isActive ? "active" : "");
+      rowAns.push(`<div class="v-input-box ${cls}">${isFilled ? q.filled[c] : (isActive ? "?" : "")}</div>`);
+    }
+    return `
+      <span class="q-tag">🧮 ${opLabel} · 跟着亮灯格子一步步填</span>
+      <div style="font-size:13.5px;font-weight:700;color:var(--amber-dark);margin-bottom:4px;">
+        现在算 <strong>${curStep ? curStep.pName : ""}</strong>：点下方数字填入亮灯格
+      </div>
+      <div class="vertical-board">
+        <div class="v-row"><div class="v-cell carry-row"></div>${carryCells.join("")}</div>
+        <div class="v-row"><div class="v-cell op"></div>${rowA}</div>
+        <div class="v-row"><div class="v-cell op">${q.op}</div>${rowB}</div>
+        <div class="v-line"></div>
+        <div class="v-row"><div class="v-cell op"></div>${rowAns.join("")}</div>
+      </div>
+      <div class="numpad">
+        ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="num-key" data-action="v-digit" data-val="${n}">${n}</button>`).join("")}
+      </div>
+    `;
+  }
+
+  function bindStageEvents(overlay) {
+    const exitBtn = overlay.querySelector("#btn-exit-game");
+    if (exitBtn) exitBtn.onclick = () => { window.AppSound.playClick(); closeStage(); };
+
+    overlay.querySelectorAll("[data-action]").forEach(btn => {
+      btn.onclick = () => handleAction(btn);
+    });
+  }
+
+  function advanceNext() {
+    activeGame.locked = true;
+    setTimeout(() => {
+      if (!activeGame) return;
+      activeGame.index += 1;
+      activeGame.hadWrongOnCurrent = false;
+      activeGame.questionStartAt = Date.now();
+      activeGame.hintText = "";
+      activeGame.hintGood = false;
+      activeGame.locked = false;
+      renderStage();
+    }, 850);
+  }
+
+  function handleAction(btn) {
+    if (!activeGame || activeGame.locked) return;
+    const g = activeGame;
+    const q = g.questions[g.index];
+    const action = btn.getAttribute("data-action");
+
+    if (action === "speak") {
+      const ok = window.AppSound.speakEnglish(btn.getAttribute("data-text"), btn.getAttribute("data-slow") === "1");
+      if (!ok) window.AppUI && window.AppUI.toast("当前浏览器不支持自动语音，请用手机自带浏览器打开哦");
+      return;
+    }
+
+    if (action === "spell-hint") {
+      window.AppSound.playClick();
+      const firstCh = q.letters[0];
+      g.hintText = `💡 小提示：这个单词第 1 个字母是「${firstCh}」，完整共 ${q.letters.length} 个字母哦！`;
+      g.hintGood = false;
+      renderStage();
+      return;
+    }
+
+    // 1. 九九乘法
+    if (action === "ans-mul") {
+      const val = Number(btn.getAttribute("data-val"));
+      const elapsed = Date.now() - g.questionStartAt;
+      if (val === q.answer) {
+        btn.classList.add("correct");
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        window.AppStore.recordMulAttempt(q.a, q.b, !g.hadWrongOnCurrent, elapsed);
+        g.hintText = elapsed <= 3000 ? `⚡ 太快了！${q.a} × ${q.b} = ${q.answer}（已涂成绿灯！）` : `🌟 答对啦！${q.a} × ${q.b} = ${q.answer}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        btn.classList.add("wrong");
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMulAttempt(q.a, q.b, false, elapsed);
+        g.hintText = q.tip;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 2. 竖式分步填数字
+    if (action === "v-digit") {
+      const d = Number(btn.getAttribute("data-val"));
+      const step = q.steps[q.stepIdx];
+      if (!step) return;
+      if (d === step.expected) {
+        window.AppSound.playCorrect();
+        q.filled[step.pos] = d;
+        if (step.carryOut > 0 && step.pos - 1 >= 0) q.carries[step.pos - 1] = step.carryOut;
+        if (step.borrowOut > 0 && step.pos - 1 >= 0) q.borrows[step.pos - 1] = 1;
+        g.hintText = `✅ ${step.explain}`;
+        g.hintGood = true;
+        q.stepIdx += 1;
+        if (q.stepIdx >= q.steps.length) {
+          if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+          g.hintText = `🎉 整道竖式算对啦！${q.a} ${q.op} ${q.b} = ${q.answer}`;
+          renderStage();
+          advanceNext();
+        } else {
+          renderStage();
+        }
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(`${q.a} ${q.op} ${q.b}`, `${step.pName}填错`, step.explain);
+        g.hintText = `💡 别急，看这里 → ${step.explain}，再按正确的数字吧！`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 3. 除法拆分
+    if (action === "ans-div") {
+      const val = Number(btn.getAttribute("data-val"));
+      if (val === q.answer) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        g.hintText = `🌟 真棒！${q.a} ÷ ${q.b} = ${q.answer}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(`${q.a} ÷ ${q.b}`, "两位数除法", q.tip);
+        g.hintText = q.tip;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 4. 混合运算两步交互
+    if (action === "ans-mixed-step") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.firstStep) {
+        window.AppSound.playCorrect();
+        q.stage = 2;
+        g.hintText = `✅ 对啦！先算 ${q.firstStep} = ${q.firstVal}，现在算出最终结果！`;
+        g.hintGood = true;
+        renderStage();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(q.expr, "混合运算顺序", q.tip);
+        g.hintText = `💡 运算规则口诀：有小括号先算括号里，没括号先乘除后加减！再选一次先算哪一步？`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    if (action === "ans-mixed-final") {
+      const val = Number(btn.getAttribute("data-val"));
+      if (val === q.finalVal) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        g.hintText = `🎉 完全正确！${q.expr} = ${q.finalVal}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(q.expr, "混合运算计算", q.tip);
+        g.hintText = `💡 ${q.tip}`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 5. 数学同步选择题
+    if (action === "ans-math-mcq") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.answer) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        g.hintText = `🌟 答对啦！${q.hint}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(q.q.slice(0, 18), q.unit, q.hint);
+        g.hintText = `💡 ${q.hint}`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 6. 英语听音选图 / 看图选词
+    if (action === "ans-eng-pic") {
+      const id = btn.getAttribute("data-id");
+      const w = q.wordObj;
+      if (id === w.id) {
+        window.AppSound.playCorrect();
+        window.AppSound.speakEnglish(w.word, false);
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        window.AppStore.recordEngAttempt(w.id, !g.hadWrongOnCurrent);
+        g.hintText = `🌟 ${w.word} = ${w.meaning}！例句：${w.example}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordEngAttempt(w.id, false);
+        window.AppSound.speakEnglish(w.word, true);
+        g.hintText = `💡 再听一次慢速读音，找「${w.meaning}」(${w.word})！`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 7. 英语情景问答
+    if (action === "ans-eng-dlg") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.answer) {
+        window.AppSound.playCorrect();
+        window.AppSound.speakEnglish(q.answer, false);
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        g.hintText = `💬 太地道啦！回答：${q.answer}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        g.hintText = `💡 对方问的是「${q.promptCn}」，想想应该怎么接话？`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 8. 英语字母积木拼词
+    if (action === "pick-letter") {
+      const tid = Number(btn.getAttribute("data-tid"));
+      if (q.picked.includes(tid)) return;
+      window.AppSound.playClick();
+      q.picked.push(tid);
+      if (q.picked.length === q.letters.length) {
+        const built = q.picked.map(id => q.tiles.find(t => t.id === id).ch).join("");
+        if (built === q.wordObj.word.toLowerCase()) {
+          window.AppSound.playCorrect();
+          window.AppSound.speakEnglish(q.wordObj.word, false);
+          if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+          window.AppStore.recordEngAttempt(q.wordObj.id, !g.hadWrongOnCurrent);
+          g.hintText = `🎉 拼对啦！${q.wordObj.word} (${q.wordObj.meaning})！`;
+          g.hintGood = true;
+          renderStage();
+          advanceNext();
+        } else {
+          window.AppSound.playWrong();
+          g.hadWrongOnCurrent = true;
+          window.AppStore.recordEngAttempt(q.wordObj.id, false);
+          g.hintText = `💡 拼成了 "${built}"，差一点点！点上面的字母可以退回，提示：开头是 "${q.letters.slice(0, 2).join("")}..."`;
+          g.hintGood = false;
+          renderStage();
+        }
+      } else {
+        renderStage();
+      }
+      return;
+    }
+
+    if (action === "unpick-letter") {
+      const idx = Number(btn.getAttribute("data-idx"));
+      if (idx < q.picked.length) {
+        window.AppSound.playClick();
+        q.picked.splice(idx, 1);
+        renderStage();
+      }
+      return;
+    }
+
+    // 9. 语文看拼音选字
+    if (action === "ans-cn-vocab") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.target) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) {
+          g.firstTryCorrect += 1;
+          window.AppStore.clearCnWrong(q.id);
+        }
+        g.hintText = `🌟 答对啦！【${q.word}】(${q.pinyin}) — ${q.hint}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordCnWrong(q.id, `${q.word}(${q.pinyin})`, q.target, q.hint);
+        g.hintText = `💡 小窍门：${q.hint}，再选一次！`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 10. 语文古诗/日积月累
+    if (action === "ans-cn-poem") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.answer) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) {
+          g.firstTryCorrect += 1;
+          window.AppStore.clearCnWrong(q.id);
+        }
+        g.hintText = `📜 诗句接对啦！${q.answer}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordCnWrong(q.id, q.source, q.answer, q.hint);
+        g.hintText = `💡 想想诗句意思：${q.hint}`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 11. 语文多音字
+    if (action === "ans-cn-poly") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.answer) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) {
+          g.firstTryCorrect += 1;
+          window.AppStore.clearCnWrong(q.id);
+        }
+        g.hintText = `✅ 读音准确！${q.hint}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordCnWrong(q.id, `多音字「${q.char}」`, q.answer, q.hint);
+        g.hintText = `💡 ${q.hint}`;
+        g.hintGood = false;
+        renderStage();
+      }
+    }
+  }
+
+  function renderComplete(overlay) {
+    window.AppSound.playCelebrate();
+    const g = activeGame;
+    const st = window.AppStore.getState();
+
+    if (g.singlePractice) {
+      window.AppStore.addStars(1);
+      overlay.innerHTML = `
+        <div class="game-container">
+          <div class="game-question-card" style="margin-top:40px;">
+            <div style="font-size:48px;">🌈</div>
+            <h2 style="margin:8px 0;">攻克这句口诀啦！</h2>
+            <p style="color:var(--text-muted);font-size:14px;">送给${escHtml(st.childName)} +1 颗星星 ⭐</p>
+            <button class="btn btn-peach btn-block" id="btn-finish-done">回到首页</button>
+          </div>
+        </div>
+      `;
+      overlay.querySelector("#btn-finish-done").onclick = () => {
+        const el = document.getElementById("game-overlay");
+        if (el) el.remove();
+        activeGame = null;
+        onFinishCallback(true);
+      };
+      return;
+    }
+
+    const perfect = g.firstTryCorrect === g.questions.length;
+    const earned = perfect ? 3 : 2;
+    const res = window.AppStore.recordRoundComplete(g.subject, earned, 4);
+
+    overlay.innerHTML = `
+      <div class="game-container">
+        <div class="game-question-card" style="margin-top:24px;">
+          <div style="font-size:52px;">${perfect ? "👑" : "🎉"}</div>
+          <h2 style="margin:6px 0;">${escHtml(st.childName)}闯关成功！</h2>
+          <div style="font-size:14px;color:var(--text-muted);margin-bottom:10px;">
+            一次答对 ${g.firstTryCorrect} / ${g.questions.length} 题 · 获得 <strong>+${earned} 颗星星 ⭐</strong>
+          </div>
+          ${res.bonusTriggered ? `
+            <div class="hint-box good" style="text-align:center;margin-bottom:10px;">
+              🌸 今日 6 朵三科能量花瓣全部点亮！额外奖励 <strong>+5 颗满星大礼包 ⭐</strong>，现在就能去换「小奶茶」啦！
+            </div>` : ""}
+          ${res.newSticker ? `
+            <div class="blindbox-reveal">
+              <div style="font-size:13px;font-weight:800;color:var(--peach-dark);">🎁 拆开盲盒！获得全新安静书贴纸</div>
+              ${res.newSticker.svg}
+              <div style="font-size:16px;font-weight:900;">「${escHtml(res.newSticker.name)}」</div>
+            </div>` : `
+            <div class="hint-box good" style="text-align:center;">✨ 你已经集齐全部 28 张安静书贴纸啦，超级厉害！</div>`}
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
+            <button class="btn btn-soft" id="btn-back-home">继续闯关</button>
+            <button class="btn btn-peach" id="btn-go-book">看看新贴纸 ✨</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    overlay.querySelector("#btn-back-home").onclick = () => {
+      const el = document.getElementById("game-overlay");
+      if (el) el.remove();
+      activeGame = null;
+      onFinishCallback(true, "home");
+    };
+    overlay.querySelector("#btn-go-book").onclick = () => {
+      const el = document.getElementById("game-overlay");
+      if (el) el.remove();
+      activeGame = null;
+      onFinishCallback(true, "book");
+    };
+  }
+
+  // ---- 渲染 9×9 彩虹乘法表热力图（首页弹窗 & 爸爸看板复用） ----
+  function renderMulHeatmapHtml(clickable) {
+    const st = window.AppStore.getState();
+    const cells = [];
+    for (let row = 2; row <= 9; row++) {
+      for (let col = 2; col <= 9; col++) {
+        if (col < row) {
+          cells.push(`<div class="mul-cell empty"></div>`);
+          continue;
+        }
+        const key = `${row}x${col}`;
+        const rec = st.mulMatrix[key];
+        const status = rec ? rec.status : "";
+        cells.push(
+          `<div class="mul-cell ${status}" ${clickable ? `data-mul-pair="${row},${col}"` : ""}>
+            <span>${row}×${col}</span>
+            ${rec ? `<span style="font-size:9px;opacity:0.8;">${row * col}</span>` : ""}
+          </div>`
+        );
+      }
+    }
+    return `
+      <div class="mul-heatmap">${cells.join("")}</div>
+      <div class="legend-row">
+        <span><i class="legend-dot" style="background:#D7F5EB;border:1px solid #76D1B8;"></i>秒答掌握</span>
+        <span><i class="legend-dot" style="background:#FFF0C7;border:1px solid #F2C14E;"></i>偏慢需巩固</span>
+        <span><i class="legend-dot" style="background:#FFE0E3;border:1px solid #F08A93;"></i>红灯易错</span>
+        <span><i class="legend-dot" style="background:#F6F1EA;border:1px solid #EAE0D2;"></i>未测</span>
+      </div>
+    `;
+  }
+
+  // ---- 英语 6 单元点读词卡弹窗 ----
+  function openEnglishCardsModal() {
+    let activeUnit = 1;
+    function renderModal() {
+      const st = window.AppStore.getState();
+      const units = [1, 2, 3, 4, 5, 6];
+      const words = window.APP_DATA.englishWords.filter(w => w.unit === activeUnit);
+      window.AppUI.openModal(`
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:17px;">🎧 三上英语全册点读词卡</h3>
+          <button class="btn btn-soft btn-sm" id="modal-close-btn">关闭</button>
+        </div>
+        <div class="unit-pills">
+          ${units.map(u => `<button class="unit-pill ${u === activeUnit ? "active" : ""}" data-unit="${u}">Unit ${u}</button>`).join("")}
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">点任意卡片立刻发音（再点右下角🐢可慢速跟读）</div>
+        <div class="word-card-grid">
+          ${words.map(w => {
+            const m = st.engMastery[w.id];
+            const dot = m && m.status === "green" ? "🟢" : (m && m.status === "red" ? "🔴" : "⚪");
+            return `
+              <div class="word-mini-card" data-speak="${escHtml(w.word)}">
+                <div style="display:flex;justify-content:space-between;font-size:11px;"><span>${dot}</span><span data-slow-speak="${escHtml(w.word)}" style="cursor:pointer;">🐢</span></div>
+                <div style="font-size:32px;line-height:1.1;">${w.emoji}</div>
+                <div style="font-size:16px;font-weight:900;margin-top:2px;">${escHtml(w.word)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">${escHtml(w.phonetic)}</div>
+                <div style="font-size:12.5px;font-weight:700;color:var(--mint-dark);margin-top:2px;">${escHtml(w.meaning)}</div>
+              </div>`;
+          }).join("")}
+        </div>
+      `, (modalEl) => {
+        modalEl.querySelector("#modal-close-btn").onclick = window.AppUI.closeModal;
+        modalEl.querySelectorAll("[data-unit]").forEach(b => {
+          b.onclick = () => { activeUnit = Number(b.getAttribute("data-unit")); renderModal(); };
+        });
+        modalEl.querySelectorAll("[data-slow-speak]").forEach(sp => {
+          sp.onclick = (e) => {
+            e.stopPropagation();
+            window.AppSound.speakEnglish(sp.getAttribute("data-slow-speak"), true);
+          };
+        });
+        modalEl.querySelectorAll("[data-speak]").forEach(card => {
+          card.onclick = () => {
+            window.AppSound.speakEnglish(card.getAttribute("data-speak"), false);
+          };
+        });
+      });
+    }
+    renderModal();
+  }
+
+  return {
+    start,
+    renderMulHeatmapHtml,
+    openEnglishCardsModal
+  };
+})();

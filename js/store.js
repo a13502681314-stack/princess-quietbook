@@ -1,0 +1,330 @@
+/* =========================================================
+ * store.js — 本地持久化、九九乘法热力图、红灯错题本、兑换券与备份码
+ * ========================================================= */
+
+window.AppStore = (function () {
+  const STORAGE_KEY = "princess_quietbook_g3_v1";
+
+  function todayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function defaultState() {
+    const unlocked = {};
+    (window.APP_DATA.stickers || []).forEach(s => {
+      if (s.unlockDefault) unlocked[s.id] = true;
+    });
+    return {
+      version: 1,
+      childName: "小公主",
+      parentPin: "1234",
+      soundOn: true,
+      speechRate: 0.8,
+      startDate: todayStr(),
+      stars: 0,
+      totalStarsEarned: 0,
+      streakDays: 0,
+      lastCheckinDate: "",
+      // 每日 6 朵能量花瓣：数学2关 + 英语2关 + 语文2关（约 30 分钟）
+      dailyLogs: {}, // { 'YYYY-MM-DD': { math: 0, english: 0, chinese: 0, minutes: 0, completedBonus: false } }
+      // 九九乘法表 2..9 热力矩阵：key = "a*b" (a<=b), val = { attempts, correct, wrong, avgMs, status: 'new'|'red'|'yellow'|'green' }
+      mulMatrix: {},
+      // 英语单词掌握度：key = wordId, val = { correct, wrong, status: 'new'|'red'|'green' }
+      engMastery: {},
+      // 语文错题集：key = itemId, val = { title, answer, hint, wrongCount, lastWrong }
+      cnWrong: {},
+      // 数学错题集（非乘法表）
+      mathWrong: [],
+      // 安静书：已解锁贴纸（闯关自动点亮对应固定陈列坑位）
+      unlockedStickers: unlocked,
+      // 奖励券模板（支持家长自定义增删改）
+      voucherTemplates: JSON.parse(JSON.stringify(window.APP_DATA.defaultVouchers || [])),
+      // 已兑换记录（含待兑现 / 已核销 / 已过期）
+      claimedVouchers: []
+    };
+  }
+
+  let state = load();
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      const base = defaultState();
+      return Object.assign(base, parsed, {
+        unlockedStickers: Object.assign({}, base.unlockedStickers, parsed.unlockedStickers || {})
+      });
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn("localStorage 写入受限:", e);
+    }
+  }
+
+  function getState() {
+    return state;
+  }
+
+  function getTodayLog() {
+    const key = todayStr();
+    if (!state.dailyLogs[key]) {
+      state.dailyLogs[key] = { math: 0, english: 0, chinese: 0, minutes: 0, completedBonus: false };
+    }
+    return state.dailyLogs[key];
+  }
+
+  function getDayNumber() {
+    try {
+      const s = new Date(state.startDate + "T00:00:00");
+      const n = new Date(todayStr() + "T00:00:00");
+      const diff = Math.floor((n - s) / 86400000) + 1;
+      return Math.max(1, Math.min(30, diff));
+    } catch (e) {
+      return 1;
+    }
+  }
+
+  function getCurrentPlanWeek() {
+    const day = getDayNumber();
+    const weeks = window.APP_DATA.planWeeks || [];
+    return weeks.find(w => day >= w.days[0] && day <= w.days[1]) || weeks[0];
+  }
+
+  function addStars(n) {
+    state.stars += n;
+    state.totalStarsEarned += n;
+    save();
+  }
+
+  function recordRoundComplete(subject, earnedStars, minutesSpent) {
+    const log = getTodayLog();
+    log[subject] = (log[subject] || 0) + 1;
+    log.minutes = (log.minutes || 0) + (minutesSpent || 4);
+    state.stars += earnedStars;
+    state.totalStarsEarned += earnedStars;
+
+    // 检查今日 6 朵花瓣是否全亮（数>=2 && 英>=2 && 语>=2）
+    let bonusTriggered = false;
+    if (!log.completedBonus && log.math >= 2 && log.english >= 2 && log.chinese >= 2) {
+      log.completedBonus = true;
+      state.stars += 5;
+      state.totalStarsEarned += 5;
+      bonusTriggered = true;
+    }
+
+    // 更新连续打卡天数
+    const today = todayStr();
+    if (state.lastCheckinDate !== today) {
+      const yesterday = new Date(Date.now() - 86400000);
+      const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, "0")}-${String(yesterday.getDate()).padStart(2, "0")}`;
+      if (state.lastCheckinDate === yStr) {
+        state.streakDays = (state.streakDays || 0) + 1;
+      } else {
+        state.streakDays = 1;
+      }
+      state.lastCheckinDate = today;
+    }
+
+    // 解锁 1 张未拥有的盲盒贴纸
+    const locked = window.APP_DATA.stickers.filter(s => !state.unlockedStickers[s.id]);
+    let newSticker = null;
+    if (locked.length > 0) {
+      newSticker = locked[Math.floor(Math.random() * locked.length)];
+      state.unlockedStickers[newSticker.id] = true;
+    }
+
+    save();
+    return { bonusTriggered, newSticker };
+  }
+
+  // 记录九九乘法口诀熟练度（自动归类红/黄/绿）
+  function recordMulAttempt(a, b, isCorrect, elapsedMs) {
+    const x = Math.min(a, b);
+    const y = Math.max(a, b);
+    const key = `${x}x${y}`;
+    const rec = state.mulMatrix[key] || { attempts: 0, correct: 0, wrong: 0, avgMs: 0, status: "new" };
+    rec.attempts += 1;
+    if (isCorrect) {
+      rec.correct += 1;
+      rec.avgMs = rec.avgMs ? Math.round(rec.avgMs * 0.5 + elapsedMs * 0.5) : elapsedMs;
+      if (elapsedMs <= 3000) {
+        rec.status = "green";
+      } else if (elapsedMs <= 5500) {
+        rec.status = "yellow";
+      } else {
+        rec.status = "yellow";
+      }
+    } else {
+      rec.wrong += 1;
+      rec.status = "red";
+    }
+    state.mulMatrix[key] = rec;
+    save();
+  }
+
+  function recordEngAttempt(wordId, isCorrect) {
+    const rec = state.engMastery[wordId] || { correct: 0, wrong: 0, status: "new" };
+    if (isCorrect) {
+      rec.correct += 1;
+      rec.status = rec.correct >= 2 || rec.wrong === 0 ? "green" : "yellow";
+    } else {
+      rec.wrong += 1;
+      rec.status = "red";
+    }
+    state.engMastery[wordId] = rec;
+    save();
+  }
+
+  function recordCnWrong(itemId, title, answer, hint) {
+    const rec = state.cnWrong[itemId] || { title, answer, hint, wrongCount: 0, lastWrong: "" };
+    rec.wrongCount += 1;
+    rec.lastWrong = todayStr();
+    state.cnWrong[itemId] = rec;
+    save();
+  }
+
+  function clearCnWrong(itemId) {
+    if (state.cnWrong[itemId]) {
+      delete state.cnWrong[itemId];
+      save();
+    }
+  }
+
+  function recordMathWrong(label, detail, tip) {
+    const exists = state.mathWrong.find(m => m.label === label);
+    if (exists) {
+      exists.count += 1;
+      exists.date = todayStr();
+    } else {
+      state.mathWrong.unshift({ label, detail, tip, count: 1, date: todayStr() });
+      if (state.mathWrong.length > 30) state.mathWrong.pop();
+    }
+    save();
+  }
+
+  // 兑换限时奖励券
+  function claimVoucher(templateId) {
+    const tpl = state.voucherTemplates.find(v => v.id === templateId);
+    if (!tpl) return { ok: false, msg: "找不到这张奖励券" };
+    if (state.stars < tpl.cost) return { ok: false, msg: `还需要 ${tpl.cost - state.stars} 颗星星哦` };
+    state.stars -= tpl.cost;
+    const now = Date.now();
+    const expireAt = now + (tpl.expireHours || 24) * 3600 * 1000;
+    const seq = String(state.claimedVouchers.length + 1).padStart(2, "0");
+    const code = `XGZ-${todayStr().replace(/-/g, "").slice(4)}-${seq}`;
+    const item = {
+      uid: "cv_" + now,
+      code,
+      templateId: tpl.id,
+      title: tpl.title,
+      subtitle: tpl.subtitle || "",
+      icon: tpl.icon || "🎁",
+      cost: tpl.cost,
+      color: tpl.color || "#F06D7E",
+      claimedAt: now,
+      expireAt,
+      status: "pending", // pending | redeemed
+      redeemedAt: null
+    };
+    state.claimedVouchers.unshift(item);
+    save();
+    return { ok: true, voucher: item };
+  }
+
+  function redeemVoucher(uid) {
+    const v = state.claimedVouchers.find(x => x.uid === uid);
+    if (!v) return false;
+    v.status = "redeemed";
+    v.redeemedAt = Date.now();
+    save();
+    return true;
+  }
+
+  function extendVoucher(uid, extraHours) {
+    const v = state.claimedVouchers.find(x => x.uid === uid);
+    if (!v) return false;
+    v.expireAt = Math.max(Date.now(), v.expireAt) + (extraHours || 24) * 3600 * 1000;
+    save();
+    return true;
+  }
+
+  function getPendingVouchers() {
+    return state.claimedVouchers.filter(v => v.status === "pending");
+  }
+
+  function saveVoucherTemplate(tpl) {
+    const idx = state.voucherTemplates.findIndex(x => x.id === tpl.id);
+    if (idx >= 0) {
+      state.voucherTemplates[idx] = tpl;
+    } else {
+      state.voucherTemplates.push(tpl);
+    }
+    save();
+  }
+
+  function deleteVoucherTemplate(id) {
+    state.voucherTemplates = state.voucherTemplates.filter(x => x.id !== id);
+    save();
+  }
+
+  function exportBackupCode() {
+    const json = JSON.stringify(state);
+    return btoa(unescape(encodeURIComponent(json)));
+  }
+
+  function importBackupCode(code) {
+    try {
+      const json = decodeURIComponent(escape(atob(code.trim())));
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== "object" || typeof parsed.stars !== "number") {
+        return { ok: false, msg: "备份码格式不正确" };
+      }
+      state = Object.assign(defaultState(), parsed);
+      save();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, msg: "无法解析该备份码，请确认完整复制" };
+    }
+  }
+
+  function resetAll() {
+    state = defaultState();
+    save();
+  }
+
+  return {
+    todayStr,
+    getState,
+    save,
+    resetAll,
+    getTodayLog,
+    getDayNumber,
+    getCurrentPlanWeek,
+    addStars,
+    recordRoundComplete,
+    recordMulAttempt,
+    recordEngAttempt,
+    recordCnWrong,
+    clearCnWrong,
+    recordMathWrong,
+    claimVoucher,
+    redeemVoucher,
+    extendVoucher,
+    getPendingVouchers,
+    saveVoucherTemplate,
+    deleteVoucherTemplate,
+    exportBackupCode,
+    importBackupCode
+  };
+})();
