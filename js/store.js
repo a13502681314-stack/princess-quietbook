@@ -44,7 +44,11 @@ window.AppStore = (function () {
       // 奖励券模板（支持家长自定义增删改）
       voucherTemplates: JSON.parse(JSON.stringify(window.APP_DATA.defaultVouchers || [])),
       // 已兑换记录（含待兑现 / 已核销 / 已过期）
-      claimedVouchers: []
+      claimedVouchers: [],
+      // 小公主作文集（持久化保存宣纸稿纸佳作）
+      essays: [],
+      // 今日吹泡泡扩句领星记录 { 'YYYY-MM-DD': ['wb1', ...] }
+      bubbleRewards: {}
     };
   }
 
@@ -57,7 +61,9 @@ window.AppStore = (function () {
       const parsed = JSON.parse(raw);
       const base = defaultState();
       return Object.assign(base, parsed, {
-        unlockedStickers: Object.assign({}, base.unlockedStickers, parsed.unlockedStickers || {})
+        unlockedStickers: Object.assign({}, base.unlockedStickers, parsed.unlockedStickers || {}),
+        essays: Array.isArray(parsed.essays) ? parsed.essays : [],
+        bubbleRewards: parsed.bubbleRewards && typeof parsed.bubbleRewards === "object" ? parsed.bubbleRewards : {}
       });
     } catch (e) {
       return defaultState();
@@ -278,6 +284,53 @@ window.AppStore = (function () {
     save();
   }
 
+  // ---- 小公主作文魔法屋持久化 ----
+  function saveEssay(essay) {
+    if (!Array.isArray(state.essays)) state.essays = [];
+    const existingIdx = essay.id ? state.essays.findIndex(e => e.id === essay.id) : -1;
+    let rewardRes = null;
+    if (existingIdx >= 0) {
+      state.essays[existingIdx] = Object.assign({}, state.essays[existingIdx], essay, { updatedAt: Date.now() });
+      save();
+      return { essay: state.essays[existingIdx], isNew: false, reward: null };
+    }
+    const rec = Object.assign({}, essay, {
+      id: "es_" + Date.now(),
+      createdAt: Date.now(),
+      dateStr: todayStr()
+    });
+    state.essays.unshift(rec);
+    if (state.essays.length > 40) state.essays.pop();
+    const earned = rec.hasOriginal ? 5 : 4;
+    rewardRes = recordRoundComplete("chinese", earned, 6);
+    save();
+    return { essay: rec, isNew: true, earned, reward: rewardRes };
+  }
+
+  function deleteEssay(id) {
+    if (!Array.isArray(state.essays)) return;
+    state.essays = state.essays.filter(e => e.id !== id);
+    save();
+  }
+
+  function claimBubbleReward(bubbleId) {
+    const key = todayStr();
+    if (!state.bubbleRewards) state.bubbleRewards = {};
+    const list = state.bubbleRewards[key] || [];
+    if (list.includes(bubbleId)) {
+      return { rewarded: false, reason: "already" };
+    }
+    if (list.length >= 3) {
+      return { rewarded: false, reason: "limit" };
+    }
+    list.push(bubbleId);
+    state.bubbleRewards[key] = list;
+    state.stars += 2;
+    state.totalStarsEarned += 2;
+    save();
+    return { rewarded: true, stars: 2, countToday: list.length };
+  }
+
   function exportBackupCode() {
     const json = JSON.stringify(state);
     return btoa(unescape(encodeURIComponent(json)));
@@ -324,6 +377,9 @@ window.AppStore = (function () {
     getPendingVouchers,
     saveVoucherTemplate,
     deleteVoucherTemplate,
+    saveEssay,
+    deleteEssay,
+    claimBubbleReward,
     exportBackupCode,
     importBackupCode
   };

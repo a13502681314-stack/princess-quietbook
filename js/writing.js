@@ -1,0 +1,811 @@
+/* =========================================================
+ * writing.js — 小公主作文魔法屋（东方宣纸稿纸 × 搭积木出 300 字）
+ * 专治三年级「憋不出字凑不够 300 字 + 一提写作文就抗拒发脾气」：
+ *   1. 玩法 A「句子吹泡泡」：五感扩句积木（9字流水账 → 90字画面段）
+ *   2. 玩法 B「8篇单元习作」：100%同步2024统编三上，4步点选积木+课本好词+可语音自改，
+ *      实时 300 字充能条 → 自动生成带朱砂「佳作」方印的东方宣纸稿纸成品
+ *   3. 我的作文集：持久化珍藏、朗读回听、复制誊抄
+ * ========================================================= */
+
+window.AppWriting = (function () {
+  let onCloseCallback = null;
+  let activeTab = "prompts"; // bubbles | prompts | gallery
+  let bubbleIdx = 0;
+  let bubblePicks = [null, null, null]; // 每步选中的卡片索引
+  let activePrompt = null; // 当前正在搭建的单元习作对象
+  let activeStep = 0; // 0..3，或 4 代表已生成宣纸佳作
+  let draftTitle = "";
+  let draftWeather = "晴";
+  let draftParagraphs = ["", "", "", ""];
+  let draftPickedCard = [-1, -1, -1, -1];
+  let draftEdited = [false, false, false, false];
+  let savedEssayId = null;
+  let viewingEssayId = null;
+
+  function escHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // 统计有效中文字与标点字数（去掉空白换行）
+  function countChars(text) {
+    return String(text || "").replace(/\s+/g, "").length;
+  }
+
+  function getTodayDiaryLine(weather) {
+    const d = new Date();
+    const weeks = ["日", "一", "二", "三", "四", "五", "六"];
+    return `${d.getMonth() + 1}月${d.getDate()}日  星期${weeks[d.getDay()]}  ${weather || "晴"}`;
+  }
+
+  function ensureOverlay() {
+    let el = document.getElementById("writing-overlay");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "writing-overlay";
+      el.className = "game-overlay writing-overlay";
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+
+  function close() {
+    window.AppSound.stopSpeech();
+    const el = document.getElementById("writing-overlay");
+    if (el) el.remove();
+    activePrompt = null;
+    viewingEssayId = null;
+    if (onCloseCallback) onCloseCallback();
+  }
+
+  function open(initialTab, onClose, initialUnit) {
+    onCloseCallback = onClose || function () {};
+    activeTab = initialTab || "prompts";
+    activePrompt = null;
+    viewingEssayId = null;
+    if (initialTab === "prompts" && initialUnit && initialUnit > 0) {
+      const found = (window.APP_DATA.writingPrompts || []).find(p => p.unit === Number(initialUnit));
+      if (found) startPrompt(found);
+    }
+    render();
+  }
+
+  function startPrompt(promptObj) {
+    activePrompt = promptObj;
+    activeStep = 0;
+    draftTitle = promptObj.defaultTitle;
+    draftWeather = "晴";
+    draftParagraphs = ["", "", "", ""];
+    draftPickedCard = [-1, -1, -1, -1];
+    draftEdited = [false, false, false, false];
+    savedEssayId = null;
+  }
+
+  function getTotalDraftChars() {
+    return draftParagraphs.reduce((sum, p) => sum + countChars(p), 0);
+  }
+
+  function hasAnyOriginalEdit() {
+    return draftEdited.some(Boolean);
+  }
+
+  function render() {
+    const overlay = ensureOverlay();
+    const st = window.AppStore.getState();
+    const essays = st.essays || [];
+
+    let contentHtml = "";
+    if (activeTab === "bubbles") {
+      contentHtml = renderBubblesView();
+    } else if (activeTab === "prompts") {
+      contentHtml = activePrompt ? renderPromptBuilderView() : renderPromptCatalogView(essays);
+    } else {
+      contentHtml = viewingEssayId ? renderEssayDetailView(essays) : renderGalleryView(essays);
+    }
+
+    overlay.innerHTML = `
+      <div class="game-container writing-container">
+        <div class="writing-topbar">
+          <button class="btn btn-soft btn-sm" id="wr-btn-close">✕ 返回</button>
+          <div class="writing-top-title">
+            <span class="writing-seal-mini">文</span>
+            <span>${escHtml(st.childName)}作文魔法屋</span>
+          </div>
+          <span class="writing-count-pill">${essays.length} 篇</span>
+        </div>
+
+        ${!activePrompt && !viewingEssayId ? `
+          <div class="seg-control" style="margin-bottom:14px;">
+            <button class="seg-btn ${activeTab === "prompts" ? "active" : ""}" data-wr-tab="prompts">8篇习作积木</button>
+            <button class="seg-btn ${activeTab === "bubbles" ? "active" : ""}" data-wr-tab="bubbles">句子吹泡泡</button>
+            <button class="seg-btn ${activeTab === "gallery" ? "active" : ""}" data-wr-tab="gallery">作文集 (${essays.length})</button>
+          </div>
+        ` : ""}
+
+        <div class="writing-body">
+          ${contentHtml}
+        </div>
+      </div>
+    `;
+
+    bindEvents(overlay);
+  }
+
+  // ---- 玩法 A：句子吹泡泡（五感扩句积木） ----
+  function renderBubblesView() {
+    const list = window.APP_DATA.writingBubbles || [];
+    const cur = list[bubbleIdx] || list[0];
+    const pickedTexts = cur.steps.map((s, i) => bubblePicks[i] !== null ? s.cards[bubblePicks[i]] : "");
+    const combined = pickedTexts.filter(Boolean).join("");
+    const boringLen = countChars(cur.boring);
+    const nowLen = combined ? countChars(combined) : boringLen;
+    const pickedCount = bubblePicks.filter(x => x !== null).length;
+    const allPicked = pickedCount === cur.steps.length;
+
+    const todayKey = window.AppStore.todayStr();
+    const st = window.AppStore.getState();
+    const todayDone = (st.bubbleRewards && st.bubbleRewards[todayKey]) || [];
+    const alreadyClaimed = todayDone.includes(cur.id);
+
+    return `
+      <div class="writing-intro-strip">
+        <strong>每日 2 分钟小魔法：</strong>点下面 3 步画面积木，把一句干瘪的流水账“吹”成 80+ 字高分段落！
+      </div>
+
+      <div class="unit-pills writing-topic-pills">
+        ${list.map((b, i) => `
+          <button class="unit-pill ${i === bubbleIdx ? "active" : ""}" data-wb-idx="${i}">
+            ${escHtml(b.title)}${todayDone.includes(b.id) ? " ✓" : ""}
+          </button>
+        `).join("")}
+      </div>
+
+      <div class="bubble-compare-box">
+        <div class="bubble-boring-row">
+          <span class="bubble-badge-muted">原句 · ${boringLen} 字</span>
+          <span class="bubble-boring-text">${escHtml(cur.boring)}</span>
+        </div>
+
+        <div class="bubble-result-card ${allPicked ? "is-full" : ""}">
+          <div class="bubble-result-head">
+            <span class="bubble-badge-gold">魔法放大后</span>
+            <span class="bubble-len-num">${nowLen} 字 ${combined ? `(涨了 +${Math.max(0, nowLen - boringLen)} 字)` : "· 点下方卡片开始吹泡泡"}</span>
+          </div>
+          <div class="bubble-result-text">
+            ${combined
+              ? pickedTexts.map((t, idx) => t ? `<span class="bubble-seg seg-${idx}">${escHtml(t)}</span>` : "").join("")
+              : `<span class="bubble-placeholder">点选下面的「眼睛看 / 动作声音 / 味道心情」积木卡，看着句子变长变美吧！</span>`}
+          </div>
+          ${combined ? `
+            <div class="bubble-result-actions">
+              <button class="btn btn-soft btn-sm" id="wb-speak-compare">🔊 朗读对比听听看</button>
+              ${allPicked && !alreadyClaimed ? `<button class="btn btn-gold btn-sm foil-shimmer" id="wb-claim-star">领 +2 颗星 ★</button>` : ""}
+              ${allPicked && alreadyClaimed ? `<span class="state-stamp done">今日已领星</span>` : ""}
+              <button class="btn btn-soft btn-sm" id="wb-next-topic">换下一题 →</button>
+            </div>
+          ` : ""}
+        </div>
+      </div>
+
+      <div class="bubble-steps-list">
+        ${cur.steps.map((step, sIdx) => `
+          <div class="bubble-step-block">
+            <div class="bubble-step-title">
+              <span>${escHtml(step.label)}</span>
+              ${bubblePicks[sIdx] !== null ? `<span class="state-stamp done">已选</span>` : `<span class="bubble-step-hint">点选 1 张</span>`}
+            </div>
+            <div class="writing-card-stack">
+              ${step.cards.map((c, cIdx) => `
+                <button class="writing-choice-card ${bubblePicks[sIdx] === cIdx ? "selected" : ""}" data-wb-step="${sIdx}" data-wb-card="${cIdx}">
+                  <span class="choice-index">${cIdx + 1}</span>
+                  <span class="choice-text">${escHtml(c)}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  // ---- 玩法 B-1：8 篇三上单元习作目录 ----
+  function renderPromptCatalogView(essays) {
+    const prompts = window.APP_DATA.writingPrompts || [];
+    return `
+      <div class="writing-intro-strip">
+        <strong>零空白恐惧：</strong>严格同步 2024 三上语文全部 8 篇习作。点选 4 步灵感积木，<strong>3 分钟稳出 300+ 字宣纸佳作</strong>，还能改成自己的话！
+      </div>
+
+      <div class="prompt-grid">
+        ${prompts.map(p => {
+          const doneCount = essays.filter(e => e.promptId === p.id).length;
+          return `
+            <button class="prompt-card craft-tilt" data-open-prompt="${p.id}">
+              <div class="prompt-card-top">
+                <span class="prompt-unit-no">0${p.unit}</span>
+                <span class="prompt-unit-tag">第 ${p.unit} 单元</span>
+                ${doneCount > 0 ? `<span class="state-stamp done">写过 ${doneCount} 篇</span>` : ""}
+              </div>
+              <div class="prompt-card-title">${escHtml(p.title)}</div>
+              <div class="prompt-card-sub">${escHtml(p.unitTag.split("·")[1] || p.unitTag)}</div>
+            </button>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  // ---- 玩法 B-2：4 步积木搭出 300 字 + 东方宣纸稿纸生成 ----
+  function renderPromptBuilderView() {
+    const p = activePrompt;
+    const totalChars = getTotalDraftChars();
+    const pct = Math.min(100, Math.round((totalChars / 300) * 100));
+    const reached300 = totalChars >= 300;
+    const all4Filled = draftParagraphs.every(x => countChars(x) >= 12);
+
+    if (activeStep === 4) {
+      return renderManuscriptPreview();
+    }
+
+    const curStep = p.steps[activeStep];
+    const curText = draftParagraphs[activeStep] || "";
+    const curLen = countChars(curText);
+
+    return `
+      <div class="wr-subbar">
+        <button class="btn btn-soft btn-sm" id="wr-back-catalog">← 换单元习作</button>
+        <span class="wr-subbar-title">第 ${p.unit} 单元 ·《${escHtml(p.title)}》</span>
+      </div>
+
+      <!-- 实时 300 字充能能量条 -->
+      <div class="wordcount-meter ${reached300 ? "is-full" : ""}">
+        <div class="wordcount-top">
+          <span class="wordcount-label">${reached300 ? "★ 太棒啦！已超过 300 字目标" : "300 字魔法充能条"}</span>
+          <span class="wordcount-val">${totalChars} / 300 字</span>
+        </div>
+        <div class="wordcount-track">
+          <div class="wordcount-fill" style="width:${pct}%;"></div>
+        </div>
+      </div>
+
+      <div class="writing-method-tip">${escHtml(p.methodTip)}</div>
+
+      ${p.isDiary ? `
+        <div class="diary-meta-bar">
+          <span class="diary-date-txt">📅 ${escHtml(getTodayDiaryLine(draftWeather))}</span>
+          <div class="diary-weather-btns">
+            ${["晴", "多云", "小雨", "微风"].map(w => `
+              <button class="unit-pill ${draftWeather === w ? "active" : ""}" data-diary-weather="${w}">${w}</button>
+            `).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <!-- 4 步进度标签 -->
+      <div class="wr-step-tabs">
+        ${p.steps.map((_, idx) => {
+          const filled = countChars(draftParagraphs[idx]) >= 12;
+          return `
+            <button class="wr-step-tab ${idx === activeStep ? "active" : ""} ${filled ? "filled" : ""}" data-jump-step="${idx}">
+              第 ${idx + 1} 段${filled ? " ✓" : ""}
+            </button>
+          `;
+        }).join("")}
+      </div>
+
+      <div class="wr-builder-card">
+        <div class="wr-step-head">
+          <div class="wr-step-name">${escHtml(curStep.stepTitle)}</div>
+          <span class="wr-seg-count">本段 ${curLen} 字</span>
+        </div>
+        <div class="wr-step-guide">${escHtml(curStep.guide)}</div>
+
+        <div class="wr-card-section-lbl">点选 1 张灵感积木卡（一点就填好，不怕憋不出字）：</div>
+        <div class="writing-card-stack">
+          ${curStep.cards.map((cardText, cIdx) => `
+            <button class="writing-choice-card ${draftPickedCard[activeStep] === cIdx ? "selected" : ""}" data-pick-card="${cIdx}">
+              <span class="choice-index">${cIdx + 1}</span>
+              <span class="choice-text">${escHtml(cardText)}</span>
+              <span class="choice-len">+${countChars(cardText)}字</span>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="wr-goodwords-box">
+          <div class="wr-card-section-lbl">课本好词魔法气泡（点一下放进句子里）：</div>
+          <div class="goodword-chips">
+            ${p.goodWords.map(gw => `<button class="goodword-chip" data-add-word="${escHtml(gw)}">+ ${escHtml(gw)}</button>`).join("")}
+          </div>
+        </div>
+
+        <div class="wr-editor-box">
+          <div class="wr-editor-head">
+            <label class="form-label" style="margin:0;">我的第 ${activeStep + 1} 段（可以直接改几个词，或点键盘右下角🎤语音说话）</label>
+          </div>
+          <textarea class="form-input wr-textarea" id="wr-step-textarea" rows="4" placeholder="点上面任意一张灵感积木卡，就会自动填进这里，你也可以用自己的话修改～">${escHtml(curText)}</textarea>
+        </div>
+
+        <div class="wr-nav-btns">
+          ${activeStep > 0
+            ? `<button class="btn btn-soft" id="wr-prev-step">← 上一段</button>`
+            : `<button class="btn btn-soft" id="wr-back-catalog-2">选其他题</button>`}
+          ${activeStep < 3
+            ? `<button class="btn btn-primary" id="wr-next-step">下一段（第 ${activeStep + 2} 段）→</button>`
+            : `<button class="btn btn-gold foil-shimmer" id="wr-finish-paper">${all4Filled ? "生成宣纸稿纸佳作 ✨" : "请先选完 4 段积木"}</button>`}
+        </div>
+      </div>
+    `;
+  }
+
+  // ---- 东方宣纸方格稿纸预览（含朱砂印、朗读、复制、存入领星） ----
+  function renderManuscriptPreview() {
+    const p = activePrompt;
+    const totalChars = getTotalDraftChars();
+    const isOrig = hasAnyOriginalEdit();
+    const st = window.AppStore.getState();
+
+    return `
+      <div class="wr-subbar">
+        <button class="btn btn-soft btn-sm" id="wr-back-edit">← 返回改句子</button>
+        <span class="wr-subbar-title">宣纸稿纸成品 · 共 ${totalChars} 字</span>
+      </div>
+
+      <div class="form-group" style="margin-bottom:10px;">
+        <label class="form-label">给这篇作文起个响亮的题目：</label>
+        <input class="form-input" id="wr-title-input" value="${escHtml(draftTitle)}" maxlength="24" placeholder="输入作文标题" />
+      </div>
+
+      <article class="manuscript-sheet">
+        <div class="manuscript-border-inner">
+          <div class="manuscript-meta-top">
+            <span>第 ${p.unit} 单元 · ${escHtml(p.title)}</span>
+            <span>作者：${escHtml(st.childName)}</span>
+          </div>
+          <h2 class="manuscript-title">${escHtml(draftTitle || p.defaultTitle)}</h2>
+          ${p.isDiary ? `<div class="manuscript-diary-line">${escHtml(getTodayDiaryLine(draftWeather))}</div>` : ""}
+          <div class="manuscript-paragraphs">
+            ${draftParagraphs.map(seg => seg.trim() ? `<p>${escHtml(seg.trim())}</p>` : "").join("")}
+          </div>
+          <div class="manuscript-footer">
+            <span class="manuscript-count">全文字数：${totalChars} 字</span>
+            <span class="manuscript-seal" aria-label="朱砂印章">${isOrig ? "原创<br/>佳作" : "三上<br/>佳作"}</span>
+          </div>
+        </div>
+      </article>
+
+      <div class="manuscript-actions">
+        <button class="btn btn-soft" id="wr-btn-read">🔊 语音朗读听顺不顺</button>
+        <button class="btn btn-soft" id="wr-btn-copy">📋 复制全文</button>
+      </div>
+      <div style="margin-top:10px;">
+        <button class="btn btn-gold foil-shimmer btn-block" id="wr-btn-save">
+          ${savedEssayId ? "已存入作文集 · 更新保存" : `存入作文集并领 +${isOrig ? 5 : 4} 颗星 & 拆贴纸盲盒 ★`}
+        </button>
+      </div>
+      <div class="writing-copy-tip">
+        小提示：现在可以把手机横过来或照着上面的宣纸稿纸，工工整整誊抄到作文本里啦！
+      </div>
+    `;
+  }
+
+  // ---- 我的作文集列表 ----
+  function renderGalleryView(essays) {
+    if (!essays || essays.length === 0) {
+      return `
+        <div class="paper-card" style="text-align:center;padding:28px 16px;">
+          <div style="font-family:var(--font-title);font-size:18px;font-weight:900;margin-bottom:6px;">作文集还是空的</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">去「8 篇习作积木」点选 4 张积木卡，3 分钟就能收进你的第 1 篇 300 字宣纸佳作！</div>
+          <button class="btn btn-primary" id="wr-goto-prompts">去搭第 1 篇作文 →</button>
+        </div>
+      `;
+    }
+    return `
+      <div class="writing-intro-strip">
+        这里珍藏着你写好的每一篇宣纸佳作，随时可以打开朗读、复制或照着誊抄。
+      </div>
+      <div class="essay-list">
+        ${essays.map(es => `
+          <div class="essay-item-card" data-view-essay="${es.id}">
+            <div class="essay-item-head">
+              <span class="prompt-unit-tag">第 ${es.unit || 1} 单元</span>
+              <span class="essay-item-date">${escHtml(es.dateStr || "")} · ${es.charCount || 0} 字</span>
+            </div>
+            <div class="essay-item-title">${escHtml(es.title)}</div>
+            <div class="essay-item-preview">${escHtml((es.paragraphs || []).join("").slice(0, 56))}……</div>
+            <div class="essay-item-foot">
+              ${es.hasOriginal ? `<span class="state-stamp done">含小公主原创</span>` : `<span class="state-stamp">积木佳作</span>`}
+              <span class="essay-open-link">展开宣纸稿纸 →</span>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function renderEssayDetailView(essays) {
+    const es = essays.find(x => x.id === viewingEssayId);
+    if (!es) {
+      viewingEssayId = null;
+      return renderGalleryView(essays);
+    }
+    const st = window.AppStore.getState();
+    return `
+      <div class="wr-subbar">
+        <button class="btn btn-soft btn-sm" id="wr-back-gallery">← 返回作文集</button>
+        <button class="btn btn-soft btn-sm" style="color:var(--trad-red);" id="wr-del-essay">删除</button>
+      </div>
+      <article class="manuscript-sheet">
+        <div class="manuscript-border-inner">
+          <div class="manuscript-meta-top">
+            <span>第 ${es.unit || 1} 单元 · ${escHtml(es.dateStr || "")}</span>
+            <span>作者：${escHtml(st.childName)}</span>
+          </div>
+          <h2 class="manuscript-title">${escHtml(es.title)}</h2>
+          ${es.diaryHeader ? `<div class="manuscript-diary-line">${escHtml(es.diaryHeader)}</div>` : ""}
+          <div class="manuscript-paragraphs">
+            ${(es.paragraphs || []).map(seg => seg.trim() ? `<p>${escHtml(seg.trim())}</p>` : "").join("")}
+          </div>
+          <div class="manuscript-footer">
+            <span class="manuscript-count">全文字数：${es.charCount || 0} 字</span>
+            <span class="manuscript-seal">${es.hasOriginal ? "原创<br/>佳作" : "三上<br/>佳作"}</span>
+          </div>
+        </div>
+      </article>
+      <div class="manuscript-actions">
+        <button class="btn btn-soft" id="wr-detail-read">🔊 语音朗读</button>
+        <button class="btn btn-primary" id="wr-detail-copy">📋 复制全文</button>
+      </div>
+    `;
+  }
+
+  function formatPlainText(title, diaryHeader, paragraphs) {
+    const lines = [title];
+    if (diaryHeader) lines.push(diaryHeader);
+    paragraphs.forEach(p => {
+      if (p && p.trim()) lines.push("　　" + p.trim());
+    });
+    return lines.join("\n");
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => window.AppUI.toast("作文全文已复制，可贴给爸爸或打印啦！"),
+        () => window.AppUI.toast("请长按宣纸正文复制")
+      );
+    } else {
+      window.AppUI.toast("已选中全文，请长按宣纸正文复制");
+    }
+  }
+
+  function bindEvents(overlay) {
+    overlay.querySelector("#wr-btn-close").onclick = () => {
+      window.AppSound.playClick();
+      close();
+    };
+
+    overlay.querySelectorAll("[data-wr-tab]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        activeTab = btn.getAttribute("data-wr-tab");
+        activePrompt = null;
+        viewingEssayId = null;
+        render();
+      };
+    });
+
+    // ---- 吹泡泡事件 ----
+    overlay.querySelectorAll("[data-wb-idx]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        bubbleIdx = Number(btn.getAttribute("data-wb-idx"));
+        bubblePicks = [null, null, null];
+        render();
+      };
+    });
+
+    overlay.querySelectorAll("[data-wb-step]").forEach(btn => {
+      btn.onclick = () => {
+        const sIdx = Number(btn.getAttribute("data-wb-step"));
+        const cIdx = Number(btn.getAttribute("data-wb-card"));
+        bubblePicks[sIdx] = cIdx;
+        const allNow = bubblePicks.every(x => x !== null);
+        if (allNow) window.AppSound.playCorrect();
+        else window.AppSound.playClick();
+        render();
+      };
+    });
+
+    const wbSpeak = overlay.querySelector("#wb-speak-compare");
+    if (wbSpeak) {
+      wbSpeak.onclick = () => {
+        const cur = window.APP_DATA.writingBubbles[bubbleIdx];
+        const combined = cur.steps.map((s, i) => bubblePicks[i] !== null ? s.cards[bubblePicks[i]] : "").filter(Boolean).join("");
+        const ok = window.AppSound.speakChinese(`原来的短句子是：${cur.boring}。施完五感魔法变成：${combined}`);
+        if (!ok) window.AppUI.toast("当前浏览器不支持中文朗读");
+      };
+    }
+
+    const wbClaim = overlay.querySelector("#wb-claim-star");
+    if (wbClaim) {
+      wbClaim.onclick = () => {
+        const cur = window.APP_DATA.writingBubbles[bubbleIdx];
+        const res = window.AppStore.claimBubbleReward(cur.id);
+        if (res.rewarded) {
+          window.AppSound.playCelebrate();
+          window.AppUI.toast(`吹泡泡大成功！获得 +${res.stars} 颗星星 ★`);
+        } else if (res.reason === "limit") {
+          window.AppUI.toast("今天吹泡泡领星已满 3 次啦，真爱学习！明天继续领哦");
+        }
+        render();
+      };
+    }
+
+    const wbNext = overlay.querySelector("#wb-next-topic");
+    if (wbNext) {
+      wbNext.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        bubbleIdx = (bubbleIdx + 1) % window.APP_DATA.writingBubbles.length;
+        bubblePicks = [null, null, null];
+        render();
+      };
+    }
+
+    // ---- 8 篇习作事件 ----
+    overlay.querySelectorAll("[data-open-prompt]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.playClick();
+        const pid = btn.getAttribute("data-open-prompt");
+        const found = window.APP_DATA.writingPrompts.find(x => x.id === pid);
+        if (found) {
+          startPrompt(found);
+          render();
+        }
+      };
+    });
+
+    const backCat = overlay.querySelector("#wr-back-catalog") || overlay.querySelector("#wr-back-catalog-2");
+    if (backCat) {
+      backCat.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        activePrompt = null;
+        render();
+      };
+    }
+    const backCat2 = overlay.querySelector("#wr-back-catalog-2");
+    if (backCat2) {
+      backCat2.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        activePrompt = null;
+        render();
+      };
+    }
+
+    overlay.querySelectorAll("[data-diary-weather]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.playClick();
+        draftWeather = btn.getAttribute("data-diary-weather");
+        render();
+      };
+    });
+
+    overlay.querySelectorAll("[data-jump-step]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.playClick();
+        activeStep = Number(btn.getAttribute("data-jump-step"));
+        render();
+      };
+    });
+
+    overlay.querySelectorAll("[data-pick-card]").forEach(btn => {
+      btn.onclick = () => {
+        const cIdx = Number(btn.getAttribute("data-pick-card"));
+        const cardText = activePrompt.steps[activeStep].cards[cIdx];
+        draftPickedCard[activeStep] = cIdx;
+        draftParagraphs[activeStep] = cardText;
+        draftEdited[activeStep] = false;
+        window.AppSound.playCorrect();
+        render();
+      };
+    });
+
+    overlay.querySelectorAll("[data-add-word]").forEach(btn => {
+      btn.onclick = () => {
+        const w = btn.getAttribute("data-add-word");
+        window.AppSound.playClick();
+        draftParagraphs[activeStep] = (draftParagraphs[activeStep] || "") + w;
+        draftEdited[activeStep] = true;
+        render();
+      };
+    });
+
+    const ta = overlay.querySelector("#wr-step-textarea");
+    if (ta) {
+      ta.oninput = () => {
+        draftParagraphs[activeStep] = ta.value;
+        const pickedIdx = draftPickedCard[activeStep];
+        const origCard = pickedIdx >= 0 ? activePrompt.steps[activeStep].cards[pickedIdx] : "";
+        draftEdited[activeStep] = ta.value.trim().length > 0 && ta.value.trim() !== origCard.trim();
+        // 轻量实时刷新字数显示，避免整页重绘丢失焦点
+        const segEl = overlay.querySelector(".wr-seg-count");
+        if (segEl) segEl.textContent = `本段 ${countChars(ta.value)} 字`;
+        const total = getTotalDraftChars();
+        const valEl = overlay.querySelector(".wordcount-val");
+        if (valEl) valEl.textContent = `${total} / 300 字`;
+        const fillEl = overlay.querySelector(".wordcount-fill");
+        if (fillEl) fillEl.style.width = `${Math.min(100, Math.round((total / 300) * 100))}%`;
+      };
+    }
+
+    const prevBtn = overlay.querySelector("#wr-prev-step");
+    if (prevBtn) {
+      prevBtn.onclick = () => {
+        window.AppSound.playClick();
+        activeStep = Math.max(0, activeStep - 1);
+        render();
+      };
+    }
+
+    const nextBtn = overlay.querySelector("#wr-next-step");
+    if (nextBtn) {
+      nextBtn.onclick = () => {
+        if (countChars(draftParagraphs[activeStep]) < 5) {
+          window.AppUI.toast("先在上面点选 1 张灵感积木卡，立刻就能涨字数哦！");
+          return;
+        }
+        window.AppSound.playClick();
+        activeStep = Math.min(3, activeStep + 1);
+        render();
+      };
+    }
+
+    const finishBtn = overlay.querySelector("#wr-finish-paper");
+    if (finishBtn) {
+      finishBtn.onclick = () => {
+        const emptyIdx = draftParagraphs.findIndex(x => countChars(x) < 10);
+        if (emptyIdx >= 0) {
+          window.AppUI.toast(`第 ${emptyIdx + 1} 段还没选积木卡哦，我带你过去选一张！`);
+          activeStep = emptyIdx;
+          render();
+          return;
+        }
+        window.AppSound.playCelebrate();
+        activeStep = 4;
+        render();
+      };
+    }
+
+    // ---- 宣纸稿纸成品事件 ----
+    const backEdit = overlay.querySelector("#wr-back-edit");
+    if (backEdit) {
+      backEdit.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        activeStep = 3;
+        render();
+      };
+    }
+
+    const titleIn = overlay.querySelector("#wr-title-input");
+    if (titleIn) {
+      titleIn.oninput = () => {
+        draftTitle = titleIn.value;
+        const h2 = overlay.querySelector(".manuscript-title");
+        if (h2) h2.textContent = draftTitle || activePrompt.defaultTitle;
+      };
+    }
+
+    const readBtn = overlay.querySelector("#wr-btn-read");
+    if (readBtn) {
+      readBtn.onclick = () => {
+        const text = `${draftTitle || activePrompt.defaultTitle}。${draftParagraphs.join("。")}`;
+        const ok = window.AppSound.speakChinese(text);
+        if (!ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+      };
+    }
+
+    const copyBtn = overlay.querySelector("#wr-btn-copy");
+    if (copyBtn) {
+      copyBtn.onclick = () => {
+        const diaryHeader = activePrompt.isDiary ? getTodayDiaryLine(draftWeather) : "";
+        copyText(formatPlainText(draftTitle || activePrompt.defaultTitle, diaryHeader, draftParagraphs));
+      };
+    }
+
+    const saveBtn = overlay.querySelector("#wr-btn-save");
+    if (saveBtn) {
+      saveBtn.onclick = () => {
+        const diaryHeader = activePrompt.isDiary ? getTodayDiaryLine(draftWeather) : "";
+        const res = window.AppStore.saveEssay({
+          id: savedEssayId,
+          unit: activePrompt.unit,
+          promptId: activePrompt.id,
+          title: (draftTitle || activePrompt.defaultTitle).trim(),
+          diaryHeader,
+          paragraphs: draftParagraphs.slice(),
+          charCount: getTotalDraftChars(),
+          hasOriginal: hasAnyOriginalEdit()
+        });
+        savedEssayId = res.essay.id;
+        window.AppSound.playStamp();
+        if (res.isNew) {
+          const stickerTip = res.reward && res.reward.newSticker ? `，并解锁新贴纸「${res.reward.newSticker.name}」` : "";
+          window.AppUI.toast(`宣纸佳作已收藏！奖 +${res.earned} 颗星${stickerTip}！`);
+        } else {
+          window.AppUI.toast("作文修改已保存进作文集！");
+        }
+        render();
+      };
+    }
+
+    // ---- 作文集事件 ----
+    const gotoPrompts = overlay.querySelector("#wr-goto-prompts");
+    if (gotoPrompts) {
+      gotoPrompts.onclick = () => {
+        window.AppSound.playClick();
+        activeTab = "prompts";
+        render();
+      };
+    }
+
+    overlay.querySelectorAll("[data-view-essay]").forEach(card => {
+      card.onclick = () => {
+        window.AppSound.playClick();
+        viewingEssayId = card.getAttribute("data-view-essay");
+        render();
+      };
+    });
+
+    const backGal = overlay.querySelector("#wr-back-gallery");
+    if (backGal) {
+      backGal.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        viewingEssayId = null;
+        render();
+      };
+    }
+
+    const delEssay = overlay.querySelector("#wr-del-essay");
+    if (delEssay) {
+      delEssay.onclick = () => {
+        window.AppStore.deleteEssay(viewingEssayId);
+        viewingEssayId = null;
+        window.AppUI.toast("已从作文集中移除");
+        render();
+      };
+    }
+
+    const detailRead = overlay.querySelector("#wr-detail-read");
+    if (detailRead) {
+      detailRead.onclick = () => {
+        const es = (window.AppStore.getState().essays || []).find(x => x.id === viewingEssayId);
+        if (es) {
+          const ok = window.AppSound.speakChinese(`${es.title}。${(es.paragraphs || []).join("。")}`);
+          if (!ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+        }
+      };
+    }
+
+    const detailCopy = overlay.querySelector("#wr-detail-copy");
+    if (detailCopy) {
+      detailCopy.onclick = () => {
+        const es = (window.AppStore.getState().essays || []).find(x => x.id === viewingEssayId);
+        if (es) copyText(formatPlainText(es.title, es.diaryHeader, es.paragraphs || []));
+      };
+    }
+  }
+
+  return {
+    open,
+    close
+  };
+})();

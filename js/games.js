@@ -227,7 +227,7 @@ window.AppGames = (function () {
     return { type: "vertical", op: "×", a, b, answer: prod, cols, aDigits, bDigits, steps, stepIdx: 0, filled: {}, carries: {}, borrows: {} };
   }
 
-  function buildMathSyncQuestions() {
+  function buildMathSyncQuestions(unit) {
     const mixed = shuffle(window.APP_DATA.mathMixedOrder).slice(0, 3).map(m => ({
       type: "mixed_order",
       stage: 1, // 1=选先算哪步，2=选最终答案
@@ -242,13 +242,44 @@ window.AppGames = (function () {
     return [...mixed, ...syncs];
   }
 
-  // ---- 英语题目构造器（优先抽红灯词 + 本周单元词） ----
+  function buildMathShapeQuestions(count, unit) {
+    let pool = (window.APP_DATA.mathShapes || []).slice();
+    if (unit && unit > 0) {
+      const sub = pool.filter(x => x.unit === unit);
+      if (sub.length >= 2) pool = sub;
+    }
+    return shuffle(pool).slice(0, count).map(s => ({
+      type: "mcq_math",
+      unit: s.unitLabel || "图形与观察",
+      q: s.q,
+      answer: s.answer,
+      options: shuffle(s.options),
+      hint: s.hint
+    }));
+  }
+
+  function buildMathWordQuestions(count, unit) {
+    let pool = (window.APP_DATA.mathWordProblems || []).slice();
+    if (unit && unit > 0) {
+      const sub = pool.filter(x => x.unit === unit);
+      if (sub.length >= 2) pool = sub;
+    }
+    return shuffle(pool).slice(0, count).map(w => ({
+      type: "math_word",
+      stage: 1,
+      ...w,
+      stepChoices: shuffle([w.stepPrompt, w.stepWrong]),
+      finalOptions: shuffle(w.finalOptions)
+    }));
+  }
+
+  // ---- 英语题目构造器（优先抽红灯词 + 本周单元词 / 支持按单元直筛） ----
   function pickEnglishWords(count, unitFilter) {
     const st = window.AppStore.getState();
     let pool = window.APP_DATA.englishWords.slice();
     if (unitFilter && unitFilter.length) {
       const sub = pool.filter(w => unitFilter.includes(w.unit));
-      if (sub.length >= count) pool = sub;
+      if (sub.length >= Math.min(count, 3)) pool = sub;
     }
     const red = pool.filter(w => st.engMastery[w.id]?.status === "red");
     const fresh = pool.filter(w => !st.engMastery[w.id]);
@@ -257,9 +288,10 @@ window.AppGames = (function () {
     return ordered.slice(0, count);
   }
 
-  function buildEngListenQuestions(count) {
+  function buildEngListenQuestions(count, unit) {
     const week = window.AppStore.getCurrentPlanWeek();
-    const targets = pickEnglishWords(count, week.engUnits);
+    const uFilter = unit && unit > 0 ? [unit] : week.engUnits;
+    const targets = pickEnglishWords(count, uFilter);
     const all = window.APP_DATA.englishWords;
     return targets.map((w, idx) => {
       const others = shuffle(all.filter(x => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
@@ -271,10 +303,11 @@ window.AppGames = (function () {
     });
   }
 
-  function buildEngDialogueQuestions(count) {
+  function buildEngDialogueQuestions(count, unit) {
     const week = window.AppStore.getCurrentPlanWeek();
-    let pool = window.APP_DATA.englishDialogues.filter(d => week.engUnits.includes(d.unit));
-    if (pool.length < count) pool = window.APP_DATA.englishDialogues;
+    const uFilter = unit && unit > 0 ? [unit] : week.engUnits;
+    let pool = window.APP_DATA.englishDialogues.filter(d => uFilter.includes(d.unit));
+    if (pool.length < 3) pool = window.APP_DATA.englishDialogues;
     return shuffle(pool).slice(0, count).map(d => ({
       type: "eng_dialogue",
       ...d,
@@ -282,10 +315,11 @@ window.AppGames = (function () {
     }));
   }
 
-  function buildEngSpellQuestions(count) {
+  function buildEngSpellQuestions(count, unit) {
     const week = window.AppStore.getCurrentPlanWeek();
-    // 优先选 3-6 个字母的词，降低三年级女孩挫败感
-    let pool = pickEnglishWords(18, week.engUnits).filter(w => /^[a-z]{3,7}$/i.test(w.word));
+    const uFilter = unit && unit > 0 ? [unit] : week.engUnits;
+    // 优先选 3-7 个字母的词，降低三年级女孩挫败感
+    let pool = pickEnglishWords(20, uFilter).filter(w => /^[a-z]{3,7}$/i.test(w.word));
     if (pool.length < count) pool = window.APP_DATA.englishWords.filter(w => /^[a-z]{3,7}$/i.test(w.word));
     return pool.slice(0, count).map(w => {
       const letters = w.word.toLowerCase().split("");
@@ -300,10 +334,28 @@ window.AppGames = (function () {
     });
   }
 
-  // ---- 语文题目构造器 ----
-  function buildCnVocabQuestions(count) {
+  function buildEngPhonicsQuestions(count, unit) {
+    let pool = (window.APP_DATA.englishPhonics || []).slice();
+    if (unit && unit > 0) {
+      const sub = pool.filter(p => p.unit === unit);
+      if (sub.length >= 3) pool = sub;
+    }
+    return shuffle(pool).slice(0, count).map(p => ({
+      type: "eng_phonics",
+      ...p,
+      target: p.letter[0].toLowerCase(),
+      options: shuffle(p.options)
+    }));
+  }
+
+  // ---- 语文题目构造器（支持按单元直筛 + 红灯错题优先） ----
+  function buildCnVocabQuestions(count, unit) {
     const st = window.AppStore.getState();
-    const all = window.APP_DATA.chineseVocab;
+    let all = window.APP_DATA.chineseVocab.slice();
+    if (unit && unit > 0) {
+      const sub = all.filter(v => v.unit === unit);
+      if (sub.length >= 3) all = sub;
+    }
     const wrongFirst = all.filter(v => st.cnWrong[v.id]);
     const rest = all.filter(v => !st.cnWrong[v.id]);
     const picked = [...shuffle(wrongFirst), ...shuffle(rest)].slice(0, count);
@@ -314,25 +366,53 @@ window.AppGames = (function () {
     }));
   }
 
-  function buildCnPoemQuestions(count) {
-    return shuffle(window.APP_DATA.chinesePoems).slice(0, count).map(p => ({
+  function buildCnPoemQuestions(count, unit) {
+    let pool = window.APP_DATA.chinesePoems.slice();
+    if (unit && unit > 0) {
+      const sub = pool.filter(p => p.unit === unit);
+      if (sub.length >= 2) pool = sub;
+    }
+    return shuffle(pool).slice(0, count).map(p => ({
       type: "cn_poem",
       ...p,
       options: shuffle(p.options)
     }));
   }
 
-  function buildCnPolyQuestions(count) {
-    return shuffle(window.APP_DATA.chinesePolyphones).slice(0, count).map(p => ({
+  function buildCnPolyQuestions(count, unit) {
+    let pool = window.APP_DATA.chinesePolyphones.slice();
+    if (unit && unit > 0) {
+      const sub = pool.filter(p => p.unit === unit);
+      if (sub.length >= 2) pool = sub;
+    }
+    return shuffle(pool).slice(0, count).map(p => ({
       type: "cn_poly",
       ...p,
       options: shuffle(p.options)
     }));
   }
 
+  function buildCnGardenQuestions(count, unit) {
+    const st = window.AppStore.getState();
+    let pool = (window.APP_DATA.chineseGarden || []).slice();
+    if (unit && unit > 0) {
+      const sub = pool.filter(g => g.unit === unit);
+      if (sub.length >= 2) pool = sub;
+    }
+    const wrongFirst = pool.filter(g => st.cnWrong[g.id]);
+    const rest = pool.filter(g => !st.cnWrong[g.id]);
+    return [...shuffle(wrongFirst), ...shuffle(rest)].slice(0, count).map(g => ({
+      type: "cn_garden",
+      ...g,
+      options: shuffle(g.options)
+    }));
+  }
+
   // ---- 启动入口 ----
   function start(mode, opts, onFinish) {
     onFinishCallback = onFinish || function () {};
+    const unit = opts && opts.unit ? Number(opts.unit) : 0;
+    const unitBadge = unit > 0 ? ` · 第${unit}单元` : "";
     let subject = "math";
     let title = "";
     let questions = [];
@@ -349,31 +429,47 @@ window.AppGames = (function () {
     } else if (mode === "math_sync") {
       subject = "math";
       title = "三上同步（混合运算+小数测量）";
-      questions = buildMathSyncQuestions();
+      questions = buildMathSyncQuestions(unit);
+    } else if (mode === "math_shape") {
+      subject = "math";
+      title = `图形与空间观察${unitBadge}`;
+      questions = buildMathShapeQuestions(6, unit);
+    } else if (mode === "math_word") {
+      subject = "math";
+      title = `两步应用题拆解${unitBadge}`;
+      questions = buildMathWordQuestions(5, unit);
     } else if (mode === "eng_listen") {
       subject = "english";
-      title = "英语听音认图大冒险";
-      questions = buildEngListenQuestions(6);
+      title = `英语听音认图大冒险${unit > 0 ? ` · Unit ${unit}` : ""}`;
+      questions = buildEngListenQuestions(6, unit);
     } else if (mode === "eng_dialogue") {
       subject = "english";
-      title = "英语情景问答小剧场";
-      questions = buildEngDialogueQuestions(6);
+      title = `英语情景问答小剧场${unit > 0 ? ` · Unit ${unit}` : ""}`;
+      questions = buildEngDialogueQuestions(6, unit);
     } else if (mode === "eng_spell") {
       subject = "english";
-      title = "字母积木拼词魔法";
-      questions = buildEngSpellQuestions(5);
+      title = `字母积木拼词魔法${unit > 0 ? ` · Unit ${unit}` : ""}`;
+      questions = buildEngSpellQuestions(5, unit);
+    } else if (mode === "eng_phonics") {
+      subject = "english";
+      title = `26 字母自然拼读${unit > 0 ? ` · Unit ${unit}` : ""}`;
+      questions = buildEngPhonicsQuestions(6, unit);
     } else if (mode === "cn_vocab") {
       subject = "chinese";
-      title = "看拼音选字词小侦探";
-      questions = buildCnVocabQuestions(6);
+      title = `看拼音选字词小侦探${unitBadge}`;
+      questions = buildCnVocabQuestions(6, unit);
     } else if (mode === "cn_poem") {
       subject = "chinese";
-      title = "古诗与日积月累接龙";
-      questions = buildCnPoemQuestions(6);
+      title = `古诗与日积月累接龙${unitBadge}`;
+      questions = buildCnPoemQuestions(6, unit);
     } else if (mode === "cn_poly") {
       subject = "chinese";
-      title = "多音字读音大挑战";
-      questions = buildCnPolyQuestions(5);
+      title = `多音字读音大挑战${unitBadge}`;
+      questions = buildCnPolyQuestions(5, unit);
+    } else if (mode === "cn_garden") {
+      subject = "chinese";
+      title = `语文园地·词句段闯关${unitBadge}`;
+      questions = buildCnGardenQuestions(6, unit);
     }
 
     activeGame = {
@@ -466,8 +562,43 @@ window.AppGames = (function () {
       bodyHtml = `
         <span class="q-tag">📐 北师大三上 · ${escHtml(q.unit)}</span>
         <div class="q-text centered">${escHtml(q.q)}</div>
+        <div class="options-grid ${q.options.some(o => String(o).length > 6) ? "one-col" : ""}">
+          ${q.options.map(o => `<button class="option-btn" style="font-size:${String(o).length > 6 ? "15.5px" : "18px"};" data-action="ans-math-mcq" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
+    } else if (q.type === "math_word") {
+      if (q.stage === 1) {
+        bodyHtml = `
+          <span class="q-tag">🧩 第1步读题拆解 · ${escHtml(q.unitLabel)}</span>
+          <div class="q-text" style="font-size:16.5px;line-height:1.7;">${escHtml(q.story)}</div>
+          <div style="font-size:12.5px;font-weight:800;color:var(--trad-blue);margin-bottom:8px;">想一想：解题第 1 步应该先算什么？</div>
+          <div class="options-grid one-col">
+            ${q.stepChoices.map(s => `<button class="option-btn" style="font-size:15px;" data-action="ans-word-step" data-val="${escHtml(s)}">${escHtml(s)}</button>`).join("")}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <span class="q-tag" style="background:var(--wash-green);color:var(--trad-green);">✨ 第2步算出答案 · ${escHtml(q.unitLabel)}</span>
+          <div class="q-text" style="font-size:16px;line-height:1.65;">${escHtml(q.story)}</div>
+          <div style="font-size:12.5px;font-weight:800;color:var(--trad-green);margin-bottom:8px;">已理清第 1 步：${escHtml(q.stepPrompt)}</div>
+          <div class="options-grid">
+            ${q.finalOptions.map(v => `<button class="option-btn" data-action="ans-word-final" data-val="${v}">${v}</button>`).join("")}
+          </div>
+        `;
+      }
+    } else if (q.type === "eng_phonics") {
+      const posTip = q.pos === "last" ? "听一听尾音（最后一个字母）发什么音？" : "听一听首音（开头第 1 个字母）发什么音？";
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--wash-green);color:var(--trad-green);">🔤 Unit ${q.unit} · 自然拼读 ${escHtml(q.sound)}</span>
+        <div style="font-size:46px;line-height:1.15;margin:4px 0;">${q.emoji}</div>
+        <div style="font-size:15px;font-weight:800;margin-bottom:6px;">${escHtml(q.meaning)}</div>
+        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">${posTip}</div>
+        <div class="audio-row">
+          <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="0">🔊 听两个例词</button>
+          <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="1">🐢 慢速听音</button>
+        </div>
         <div class="options-grid">
-          ${q.options.map(o => `<button class="option-btn" data-action="ans-math-mcq" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+          ${q.options.map(o => `<button class="option-btn" style="font-size:26px;font-family:var(--font-title);" data-action="ans-eng-phonics" data-val="${escHtml(o)}">${escHtml(o.toUpperCase() + o)}</button>`).join("")}
         </div>
       `;
     } else if (q.type === "eng_listen_pic") {
@@ -569,6 +700,14 @@ window.AppGames = (function () {
           ${q.options.map(o => `<button class="option-btn" style="font-size:22px;" data-action="ans-cn-poly" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
         </div>
       `;
+    } else if (q.type === "cn_garden") {
+      bodyHtml = `
+        <span class="q-tag" style="background:var(--wash-red);color:var(--trad-red);">🌿 ${escHtml(q.tag)}</span>
+        <div class="q-text" style="font-size:16.5px;line-height:1.7;white-space:pre-line;">${escHtml(q.q)}</div>
+        <div class="options-grid one-col">
+          ${q.options.map(o => `<button class="option-btn" style="font-size:15.5px;" data-action="ans-cn-garden" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        </div>
+      `;
     }
 
     overlay.innerHTML = `
@@ -591,6 +730,8 @@ window.AppGames = (function () {
     // 英语听音题自动朗读一次
     if ((q.type === "eng_listen_pic" || q.type === "eng_spell") && !g.hintText) {
       setTimeout(() => window.AppSound.speakEnglish(q.wordObj.word, false), 220);
+    } else if (q.type === "eng_phonics" && !g.hintText) {
+      setTimeout(() => window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, true), 240);
     }
   }
 
@@ -814,6 +955,68 @@ window.AppGames = (function () {
       return;
     }
 
+    // 5b. 数学两步应用题拆解
+    if (action === "ans-word-step") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.stepPrompt) {
+        window.AppSound.playCorrect();
+        q.stage = 2;
+        g.hintText = `✅ 思路超清晰！接着算出最终答案吧！`;
+        g.hintGood = true;
+        renderStage();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(q.unitLabel, "两步应用题思路", q.tip);
+        g.hintText = `💡 慢慢读一遍题目，想想最后要求什么？先算中间量：${q.stepPrompt}`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    if (action === "ans-word-final") {
+      const val = Number(btn.getAttribute("data-val"));
+      if (Math.abs(val - q.finalAns) < 0.001) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        g.hintText = `🎉 完全正确！${q.tip}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordMathWrong(q.unitLabel, "两步应用题计算", q.tip);
+        g.hintText = `💡 再算一下：${q.tip}`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 5c. 英语 26 字母自然拼读
+    if (action === "ans-eng-phonics") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.target) {
+        window.AppSound.playCorrect();
+        window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, false);
+        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        g.hintText = `🎵 拼读歌谣：${q.chant}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, true);
+        g.hintText = `💡 仔细听慢速发音：${q.word} / ${q.word2}（${q.sound}），再选一次！`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
     // 6. 英语听音选图 / 看图选词
     if (action === "ans-eng-pic") {
       const id = btn.getAttribute("data-id");
@@ -967,6 +1170,30 @@ window.AppGames = (function () {
         g.hadWrongOnCurrent = true;
         window.AppStore.recordCnWrong(q.id, `多音字「${q.char}」`, q.answer, q.hint);
         g.hintText = `💡 ${q.hint}`;
+        g.hintGood = false;
+        renderStage();
+      }
+      return;
+    }
+
+    // 12. 语文园地词句段运用
+    if (action === "ans-cn-garden") {
+      const val = btn.getAttribute("data-val");
+      if (val === q.answer) {
+        window.AppSound.playCorrect();
+        if (!g.hadWrongOnCurrent) {
+          g.firstTryCorrect += 1;
+          window.AppStore.clearCnWrong(q.id);
+        }
+        g.hintText = `🌿 太棒啦！${q.hint}`;
+        g.hintGood = true;
+        renderStage();
+        advanceNext();
+      } else {
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        window.AppStore.recordCnWrong(q.id, q.tag, q.answer, q.hint);
+        g.hintText = `💡 小窍门：${q.hint}`;
         g.hintGood = false;
         renderStage();
       }

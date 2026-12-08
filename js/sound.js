@@ -98,6 +98,35 @@ window.AppSound = (function () {
     }
   }
 
+  // 中文温柔朗读（用于小公主作文回听）
+  function speakChinese(text) {
+    if (!("speechSynthesis" in window)) {
+      return false;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN";
+      u.rate = 0.92;
+      u.pitch = 1.04;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const preferred =
+        voices.find(v => /zh[-_]CN/i.test(v.lang) && /Xiaoxiao|Ting-?Ting|Google|Natural|Microsoft/i.test(v.name)) ||
+        voices.find(v => /zh/i.test(v.lang));
+      if (preferred) u.voice = preferred;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function stopSpeech() {
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
   return {
     playClick,
     playCorrect,
@@ -105,6 +134,8 @@ window.AppSound = (function () {
     playCelebrate,
     playStickerPop,
     playStamp,
-    speakEnglish
+    speakEnglish,
+    speakChinese,
+    stopSpeech
   };
 })();

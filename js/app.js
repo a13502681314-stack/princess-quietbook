@@ -46,6 +46,7 @@ window.AppUI = (function () {
 (function () {
   let currentTab = "home"; // home | book | vouchers | parent
   let activeLab = "math";  // math | english | chinese
+  let labUnit = { math: 0, english: 0, chinese: 0 }; // 0 = 全册综合，1..8 = 指定同步单元
   let parentUnlocked = false;
   let countdownTimer = null;
 
@@ -160,32 +161,72 @@ window.AppUI = (function () {
     const mulRed = mulKeys.filter(k => st.mulMatrix[k].status === "red").length;
     const engGreen = Object.keys(st.engMastery).filter(k => st.engMastery[k].status === "green").length;
 
+    const essays = st.essays || [];
+    const curUnit = labUnit[activeLab] || 0;
+
     const labMeta = {
       math: {
         stat: `绿灯 ${mulGreen}/36${mulRed ? ` · 待练 ${mulRed}` : ""}`,
+        units: [
+          { v: 0, label: "全册" },
+          { v: 1, label: "1混合" },
+          { v: 2, label: "2测量" },
+          { v: 3, label: "3大数" },
+          { v: 4, label: "4观察" },
+          { v: 5, label: "5图形" },
+          { v: 6, label: "6乘除" },
+          { v: 7, label: "7小数" },
+          { v: 8, label: "8统计" }
+        ],
         tiles: [
           { icon: "grid",  name: "九九彩虹表", sub: "点格子精准扫盲", action: "heatmap" },
           { icon: "plus",  name: "加法竖式",   sub: "满十进位亮红灯", mode: "math_vertical", kind: "add" },
           { icon: "minus", name: "减法竖式",   sub: "退位借十不出错", mode: "math_vertical", kind: "sub" },
-          { icon: "ruler", name: "混合与小数", sub: "三年级同步进阶", mode: "math_sync" }
+          { icon: "ruler", name: "混合与小数", sub: "顺序与单位换算", mode: "math_sync" },
+          { icon: "shape", name: "图形与观察", sub: "角/周长/看物体", mode: "math_shape" },
+          { icon: "story", name: "两步应用题", sub: "读题拆解不发懵", mode: "math_word" }
         ]
       },
       english: {
-        stat: `已掌握 ${engGreen}/88 词`,
+        stat: `已掌握 ${engGreen}/88 词 · 26拼读`,
+        units: [
+          { v: 0, label: "全册" },
+          { v: 1, label: "Unit 1" },
+          { v: 2, label: "Unit 2" },
+          { v: 3, label: "Unit 3" },
+          { v: 4, label: "Unit 4" },
+          { v: 5, label: "Unit 5" },
+          { v: 6, label: "Unit 6" }
+        ],
         tiles: [
-          { icon: "cards",  name: "88词点读卡", sub: "Unit 1–6 发音", action: "wordcards" },
-          { icon: "ear",    name: "听音认图",   sub: "慢速听音选图",  mode: "eng_listen" },
-          { icon: "blocks", name: "字母积木",   sub: "拼写核心单词",  mode: "eng_spell" },
-          { icon: "chat",   name: "情景对话",   sub: "Unit 1–6 配对", mode: "eng_dialogue" }
+          { icon: "cards",   name: "88词点读卡", sub: "Unit 1–6 发音", action: "wordcards" },
+          { icon: "ear",     name: "听音认图",   sub: "慢速听音选图",  mode: "eng_listen" },
+          { icon: "blocks",  name: "字母积木",   sub: "拼写核心单词",  mode: "eng_spell" },
+          { icon: "chat",    name: "情景对话",   sub: "Unit 1–6 配对", mode: "eng_dialogue" },
+          { icon: "phonics", name: "26字母拼读", sub: "听首尾音辨字母", mode: "eng_phonics" },
+          { icon: "spark",   name: "错词冲刺",   sub: "红灯生词清零",  mode: "eng_listen" }
         ]
       },
       chinese: {
-        stat: "2024 统编三上 · 8 单元",
+        stat: `120词 · 24多音 · ${essays.length}篇作文`,
+        units: [
+          { v: 0, label: "全册" },
+          { v: 1, label: "第1单元" },
+          { v: 2, label: "第2单元" },
+          { v: 3, label: "第3单元" },
+          { v: 4, label: "第4单元" },
+          { v: 5, label: "第5单元" },
+          { v: 6, label: "第6单元" },
+          { v: 7, label: "第7单元" },
+          { v: 8, label: "第8单元" }
+        ],
         tiles: [
-          { icon: "feather", name: "看拼音选字", sub: "高频易错字表", mode: "cn_vocab" },
-          { icon: "scroll",  name: "古诗接龙",   sub: "必背古诗名句", mode: "cn_poem" },
-          { icon: "seal",    name: "多音字挑战", sub: "课本蓝字重点", mode: "cn_poly" },
-          { icon: "spark",   name: "综合字词练", sub: "随机抽测巩固", mode: "cn_vocab" }
+          { icon: "quill",   name: "8篇习作积木", sub: "4步搭出300字",  action: "writing_prompts" },
+          { icon: "spark",   name: "句子吹泡泡",  sub: "五感扩句不凑字", action: "writing_bubbles" },
+          { icon: "feather", name: "看拼音选字",  sub: "全册120高频词",  mode: "cn_vocab" },
+          { icon: "garden",  name: "语文园地",    sub: "病句中心句成语", mode: "cn_garden" },
+          { icon: "scroll",  name: "古诗接龙",    sub: "全册必背名句",   mode: "cn_poem" },
+          { icon: "seal",    name: "多音字挑战",  sub: "24个课本蓝字",   mode: "cn_poly" }
         ]
       }
     };
@@ -264,9 +305,22 @@ window.AppUI = (function () {
           </div>
           <span class="bonus-swatch-val">+5 ★</span>
         </button>
+
+        <!-- 妃色烫金 · 小公主作文魔法屋直达卡 -->
+        <button class="writing-entry-banner foil-shimmer craft-tilt" id="btn-open-writing-home">
+          <div class="writing-entry-left">
+            <span class="writing-entry-art">${window.KawaiiArt.writingBannerArt()}</span>
+            <div style="min-width:0;">
+              <div class="writing-entry-kicker">妃色 · 三上 8 篇习作专救</div>
+              <div class="writing-entry-title">小公主作文魔法屋</div>
+              <div class="writing-entry-sub">4 步选积木 · 轻松搭出 300 字宣纸佳作</div>
+            </div>
+          </div>
+          <span class="writing-entry-cta">${essays.length > 0 ? `已写 ${essays.length} 篇` : "去搭作文"}</span>
+        </button>
       </section>
 
-      <!-- 3. 自由专项练习（直角分段器 + 手绘小图标网格） -->
+      <!-- 3. 自由专项练习（直角分段器 + 按单元同步筛选 + 手绘小图标网格） -->
       <section class="ed-section">
         <div class="section-head-row">
           <h2 class="ed-h2">自由专项练习</h2>
@@ -277,6 +331,15 @@ window.AppUI = (function () {
           <button class="seg-btn ${activeLab === "math" ? "active" : ""}" data-lab="math">数学</button>
           <button class="seg-btn ${activeLab === "english" ? "active" : ""}" data-lab="english">英语</button>
           <button class="seg-btn ${activeLab === "chinese" ? "active" : ""}" data-lab="chinese">语文</button>
+        </div>
+
+        <div class="unit-filter-row" aria-label="按学校同步单元筛选">
+          <span class="unit-filter-lbl">同步单元</span>
+          <div class="unit-pills" style="margin-bottom:0;padding-bottom:2px;">
+            ${currentLab.units.map(u => `
+              <button class="unit-pill ${curUnit === u.v ? "active" : ""}" data-lab-unit="${u.v}">${u.label}</button>
+            `).join("")}
+          </div>
         </div>
 
         <div class="lab-grid">
@@ -315,6 +378,14 @@ window.AppUI = (function () {
       else window.AppUI.toast(`再闯过 ${6 - doneCount} 关，即可开启满星宝箱拿 +5 颗星星`);
     };
 
+    const wrHomeBtn = container.querySelector("#btn-open-writing-home");
+    if (wrHomeBtn) {
+      wrHomeBtn.onclick = () => {
+        window.AppSound.playClick();
+        window.AppWriting.open("prompts", () => renderCurrentView());
+      };
+    }
+
     container.querySelectorAll("[data-lab]").forEach(btn => {
       btn.onclick = () => {
         window.AppSound.playClick();
@@ -323,18 +394,36 @@ window.AppUI = (function () {
       };
     });
 
+    container.querySelectorAll("[data-lab-unit]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.playClick();
+        labUnit[activeLab] = Number(btn.getAttribute("data-lab-unit"));
+        renderHome(container);
+      };
+    });
+
     container.querySelectorAll("[data-lab-tile]").forEach(btn => {
       btn.onclick = () => {
         const tile = currentLab.tiles[Number(btn.getAttribute("data-lab-tile"))];
         if (!tile) return;
+        const pickedUnit = labUnit[activeLab] || 0;
         if (tile.action === "heatmap") {
           window.AppSound.playClick();
           openHeatmapModal();
         } else if (tile.action === "wordcards") {
           window.AppSound.playClick();
           window.AppGames.openEnglishCardsModal();
+        } else if (tile.action === "writing_prompts") {
+          window.AppSound.playClick();
+          window.AppWriting.open("prompts", () => renderCurrentView(), pickedUnit);
+        } else if (tile.action === "writing_bubbles") {
+          window.AppSound.playClick();
+          window.AppWriting.open("bubbles", () => renderCurrentView());
         } else if (tile.mode) {
-          launchGame(tile.mode, tile.kind ? { kind: tile.kind } : null);
+          const opts = {};
+          if (tile.kind) opts.kind = tile.kind;
+          if (pickedUnit > 0) opts.unit = pickedUnit;
+          launchGame(tile.mode, Object.keys(opts).length ? opts : null);
         }
       };
     });
@@ -463,6 +552,29 @@ window.AppUI = (function () {
       <section class="ed-section">
         <div class="section-head-row">
           <div>
+            <p class="eyebrow">WRITING PORTFOLIO</p>
+            <h2 class="ed-h2">${escHtml(st.childName)}作文集（${(st.essays || []).length} 篇）</h2>
+          </div>
+          <button class="btn btn-soft btn-sm" id="btn-parent-open-writing">打开魔法屋</button>
+        </div>
+        ${(st.essays || []).length === 0
+          ? `<div style="font-size:12.5px;color:var(--muted);">暂无已存作文。建议先陪她玩 2 分钟「句子吹泡泡」，再搭 1 篇第 1 单元《猜猜他是谁》破冰！</div>`
+          : `<div style="border-top:1px solid var(--line);">
+              ${(st.essays || []).slice(0, 6).map(es => `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line-soft);">
+                  <div style="min-width:0;">
+                    <div style="font-family:var(--font-title);font-size:14.5px;font-weight:900;">《${escHtml(es.title)}》</div>
+                    <div style="font-size:12px;color:var(--muted);">第${es.unit || 1}单元 · ${es.charCount || 0} 字 · ${escHtml(es.dateStr || "")}${es.hasOriginal ? " · 含自改句子" : ""}</div>
+                  </div>
+                  <button class="btn btn-soft btn-sm" data-parent-read-essay="${es.id}">检阅</button>
+                </div>
+              `).join("")}
+            </div>`}
+      </section>
+
+      <section class="ed-section">
+        <div class="section-head-row">
+          <div>
             <p class="eyebrow">REWARD TEMPLATES</p>
             <h2 class="ed-h2">自定义兑换券</h2>
           </div>
@@ -522,6 +634,32 @@ window.AppUI = (function () {
       parentUnlocked = false;
       renderParent(container);
     };
+
+    const parentWrBtn = container.querySelector("#btn-parent-open-writing");
+    if (parentWrBtn) {
+      parentWrBtn.onclick = () => {
+        window.AppSound.playClick();
+        window.AppWriting.open("gallery", () => renderCurrentView());
+      };
+    }
+
+    container.querySelectorAll("[data-parent-read-essay]").forEach(btn => {
+      btn.onclick = () => {
+        const es = (st.essays || []).find(x => x.id === btn.getAttribute("data-parent-read-essay"));
+        if (!es) return;
+        window.AppUI.openModal(`
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <h3 style="margin:0;font-family:var(--font-title);font-size:18px;">《${escHtml(es.title)}》</h3>
+            <button class="btn btn-soft btn-sm" id="es-mod-close">关闭</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">第 ${es.unit || 1} 单元 · ${es.charCount || 0} 字 · ${escHtml(es.dateStr || "")}</div>
+          <div style="background:var(--warm-paper);border:1px solid var(--line-strong);padding:12px;font-size:14px;line-height:1.85;max-height:55vh;overflow-y:auto;">
+            ${es.diaryHeader ? `<div style="font-size:12.5px;color:var(--muted);margin-bottom:6px;">${escHtml(es.diaryHeader)}</div>` : ""}
+            ${(es.paragraphs || []).map(p => `<p style="margin:0 0 8px;text-indent:2em;">${escHtml(p)}</p>`).join("")}
+          </div>
+        `, m => { m.querySelector("#es-mod-close").onclick = window.AppUI.closeModal; });
+      };
+    });
 
     container.querySelector("#btn-save-name").onclick = () => {
       const name = container.querySelector("#in-child-name").value.trim();

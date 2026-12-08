@@ -332,8 +332,23 @@ window.KawaiiArt = (function () {
     feather: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M22 6c-5 .5-10 3.5-12.5 8L6 22l8-3.5c4.5-2.5 7.5-7.5 8-12.5Z" fill="#F4DFE1" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 22l9.5-9.5" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/></svg>`,
     scroll: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="6" y="5" width="16" height="18" fill="#F4DFE1" stroke="${INK}" stroke-width="1.6"/><path d="M10 10.5h8M10 14.5h8M10 18.5h5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/></svg>`,
     seal: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="5" y="5" width="18" height="18" fill="#FFFDF8" stroke="#9E3B44" stroke-width="1.7"/><path d="M10 11h8M14 9v10M10.5 15.5h7" stroke="#9E3B44" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-    spark: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 4l2.4 6.6L23 13l-6.6 2.4L14 22l-2.4-6.6L5 13l6.6-2.4L14 4Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/></svg>`
+    spark: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 4l2.4 6.6L23 13l-6.6 2.4L14 22l-2.4-6.6L5 13l6.6-2.4L14 4Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+    shape: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M5 22L14 6l9 16H5Z" fill="#D8E3E7" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><rect x="11.5" y="15.5" width="5" height="6.5" fill="#F8DF72" stroke="${INK}" stroke-width="1.3"/></svg>`,
+    story: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="4.5" y="5" width="19" height="18" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/><path d="M9 10h10M9 14.5h10M9 19h6" stroke="#5A8396" stroke-width="1.6" stroke-linecap="round"/><circle cx="20" cy="19" r="2.2" fill="#F8DF72" stroke="${INK}" stroke-width="1.2"/></svg>`,
+    phonics: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="4" y="5" width="20" height="18" fill="#D7E8D0" stroke="${INK}" stroke-width="1.6"/><path d="M9 18l3-8 3 8M10.2 15.5h3.6M17.5 11.5c1.5 1 1.5 4 0 5M20 9.5c2.2 2 2.2 7 0 9" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    garden: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 23V12" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/><path d="M14 14c-6 0-8-4.5-7-8 4.5 0 7.5 3 7 8Z" fill="#B8DBB0" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 16c5.5 0 8-3.8 7-7.5-4.2 0-7 2.8-7 7.5Z" fill="#F4DFE1" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+    quill: `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="5" y="5" width="14" height="18" fill="#FFFDF8" stroke="${INK}" stroke-width="1.5"/><path d="M8 10h8M8 14h6M8 18h7" stroke="#D5C8BC" stroke-width="1.3"/><path d="M23 5c-4.5.8-8.5 4-10.5 8.5L11 19l5.5-1.5C21 15.5 23.5 11 24 6l-1-1Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/></svg>`
   };
+
+  // 6b. 首页「小公主作文魔法屋」横幅手绘插画（宣纸稿纸 + 粉色魔法羽毛笔 + 朱砂方印）
+  const WRITING_BANNER_ART = `<svg viewBox="0 0 54 54" fill="none" aria-hidden="true">
+    <rect x="8" y="9" width="28" height="36" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+    <path d="M13 17h18M13 23h18M13 29h14M13 35h16" stroke="#D9CBBF" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="25" y="34" width="7" height="7" fill="#F4DFE1" stroke="#91323D" stroke-width="1.3"/>
+    <path d="M46 10c-7.5 1-14.5 6-18 14l-3.5 9.5 9.5-3.5c8-3.5 13-10.5 14-18l-2-2Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M24.5 33.5l13-13" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M42 36l1.3 3.2 3.2 1.3-3.2 1.3L42 45l-1.3-3.2-3.2-1.3 3.2-1.3L42 36Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>
+  </svg>`;
 
   // 7. 兑换券手绘绘本插画（奶茶 / 炸鸡 / 实体安静书 / 通用礼盒）
   function voucherIllustration(emoji) {
@@ -451,6 +466,7 @@ window.KawaiiArt = (function () {
     coverIllustration,
     questMascot: (id) => QUEST_MASCOTS[id] || QUEST_MASCOTS.q1,
     giftBox: () => GIFT_BOX,
+    writingBannerArt: () => WRITING_BANNER_ART,
     flowerStamp,
     navIcon: (k) => NAV_ICONS[k] || "",
     labIcon: (k) => LAB_ICONS[k] || LAB_ICONS.spark,
