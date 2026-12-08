@@ -848,6 +848,7 @@ window.AppGames = (function () {
         const clone = Object.assign({}, q, {
           _rematched: true,
           _isRematch: true,
+          solved: false,
           stage: 1,
           options: q.options ? shuffle(q.options) : undefined
         });
@@ -1048,19 +1049,59 @@ window.AppGames = (function () {
         <div class="letter-pool">${pool}</div>
       `;
     } else if (q.type === "cn_vocab") {
-      const chars = q.word.split("").map((ch, idx) =>
-        idx === q.maskIndex ? `<span class="q-mask-blank">?</span>` : ch
-      ).join("");
+      const isSolved = !!q.solved;
+      const chars = q.word.split("").map((ch, idx) => {
+        if (idx !== q.maskIndex) return `<span>${escHtml(ch)}</span>`;
+        return isSolved
+          ? `<span class="q-mask-filled">${escHtml(ch)}</span>`
+          : `<span class="q-mask-blank">?</span>`;
+      }).join("");
+
+      const synHtml = Array.isArray(q.syn) && q.syn.length
+        ? `<div class="vd-rel-item"><span class="vd-chip chip-syn">近义</span><span class="vd-rel-words">${q.syn.map(escHtml).join(" / ")}</span></div>`
+        : "";
+      const antHtml = Array.isArray(q.ant) && q.ant.length
+        ? `<div class="vd-rel-item"><span class="vd-chip chip-ant">反义</span><span class="vd-rel-words">${q.ant.map(escHtml).join(" / ")}</span></div>`
+        : "";
+      const isLastQ = g.index >= g.questions.length - 1;
+
       bodyHtml = `
         <div class="q-top-flex">
-          <span class="q-tag" style="background:var(--indigo-soft);color:var(--indigo-dark);">✍️ 第 ${q.unit} 单元 · 看拼音选对字 ${rematchBadge}</span>
+          <span class="q-tag" style="background:${isSolved ? "var(--wash-green)" : "var(--indigo-soft)"};color:${isSolved ? "var(--trad-green)" : "var(--indigo-dark)"};">${isSolved ? `✓ 答对啦 · 第 ${q.unit} 单元` : `✍️ 第 ${q.unit} 单元 · 看拼音选对字`} ${rematchBadge}</span>
           <button class="btn-voice-chip" data-action="speak-cn" data-text="${escHtml(q.word)}">🔊 听词音</button>
         </div>
         <div class="q-pinyin">${escHtml(q.pinyin)}</div>
-        <div class="q-mask-word">${chars}</div>
-        <div class="options-grid ${lockCls}">
-          ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:28px;" data-action="ans-cn-vocab" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
-        </div>
+        <div class="q-mask-word ${isSolved ? "is-complete" : ""}">${chars}</div>
+        ${isSolved ? `
+          <div class="vocab-dict-card" role="region" aria-label="词语解析卡片">
+            ${q.meaning ? `
+              <div class="vd-row">
+                <span class="vd-lbl">词义</span>
+                <div class="vd-val">${escHtml(q.meaning)}</div>
+              </div>
+            ` : ""}
+            ${(synHtml || antHtml) ? `
+              <div class="vd-rel-grid">${synHtml}${antHtml}</div>
+            ` : ""}
+            ${q.colloc ? `
+              <div class="vd-row">
+                <span class="vd-lbl lbl-gold">搭配</span>
+                <div class="vd-val">${escHtml(q.colloc)}</div>
+              </div>
+            ` : ""}
+            ${q.hint ? `
+              <div class="vd-tip">💡 记字巧招：${escHtml(q.hint)}</div>
+            ` : ""}
+          </div>
+          <div class="vocab-dict-actions">
+            <button class="btn btn-soft" data-action="speak-cn" data-text="${escHtml(q.word)}">🔊 再听读音</button>
+            <button class="btn btn-primary foil-shimmer" data-action="cn-vocab-next">${isLastQ ? "完成本关 →" : "下一题 →"}</button>
+          </div>
+        ` : `
+          <div class="options-grid ${lockCls}">
+            ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:28px;" data-action="ans-cn-vocab" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+          </div>
+        `}
       `;
     } else if (q.type === "cn_poem") {
       bodyHtml = `
@@ -1169,20 +1210,22 @@ window.AppGames = (function () {
     });
   }
 
+  function stepToNextQuestion() {
+    if (!activeGame) return;
+    activeGame.index += 1;
+    activeGame.hadWrongOnCurrent = false;
+    activeGame.wrongTriesOnCurrent = 0;
+    activeGame.rapidStreak = 0;
+    activeGame.questionStartAt = Date.now();
+    activeGame.hintText = "";
+    activeGame.hintGood = false;
+    activeGame.locked = false;
+    renderStage();
+  }
+
   function advanceNext() {
     activeGame.locked = true;
-    setTimeout(() => {
-      if (!activeGame) return;
-      activeGame.index += 1;
-      activeGame.hadWrongOnCurrent = false;
-      activeGame.wrongTriesOnCurrent = 0;
-      activeGame.rapidStreak = 0;
-      activeGame.questionStartAt = Date.now();
-      activeGame.hintText = "";
-      activeGame.hintGood = false;
-      activeGame.locked = false;
-      renderStage();
-    }, 850);
+    setTimeout(stepToNextQuestion, 850);
   }
 
   function handleAction(btn) {
@@ -1514,10 +1557,19 @@ window.AppGames = (function () {
       return;
     }
 
-    // 9. 语文看拼音选字
+    // 9. 语文看拼音选字（答对填回完整汉字 + 自动真人读音 + 词语小词典卡 + 手动点下一题）
+    if (action === "cn-vocab-next") {
+      window.AppSound.stopSpeech();
+      window.AppSound.playClick();
+      stepToNextQuestion();
+      return;
+    }
+
     if (action === "ans-cn-vocab") {
+      if (q.solved) return;
       const val = btn.getAttribute("data-val");
       if (val === q.target) {
+        q.solved = true;
         window.AppSound.playCorrect();
         if (!g.hadWrongOnCurrent) {
           g.firstTryCorrect += 1;
@@ -1526,10 +1578,15 @@ window.AppGames = (function () {
         if (window.LearningEngine) {
           window.LearningEngine.reviewNode(`cn:${q.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "chinese", label: q.word, unit: q.unit, mode: "cn_vocab" });
         }
-        g.hintText = `🌟 答对啦！【${q.word}】(${q.pinyin}) — ${q.hint}`;
+        g.hintText = "";
         g.hintGood = true;
         renderStage();
-        advanceNext();
+        // 自动播放一次微软真人标准中文词音（用户刚点击过答案，微信/手机音频已解锁直接出声）
+        setTimeout(() => {
+          if (activeGame && activeGame.questions[activeGame.index] === q) {
+            window.AppSound.speakChinese(q.word, false);
+          }
+        }, 200);
       } else {
         window.AppSound.playWrong();
         window.AppStore.recordCnWrong(q.id, `${q.word}(${q.pinyin})`, q.target, q.hint);

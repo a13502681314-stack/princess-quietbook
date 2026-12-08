@@ -3559,6 +3559,149 @@ html, body {
   gap: 10px;
 }
 
+/* =========================================================
+ * 看拼音选对字：答对翻牌填回完整汉字 + 宣纸词语小词典卡
+ * ========================================================= */
+@keyframes vocabTileReveal {
+  0%   { transform: scale(0.76) rotate(-4deg); opacity: 0.35; }
+  65%  { transform: scale(1.08) rotate(1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.q-mask-word.is-complete {
+  gap: 4px;
+}
+
+.q-mask-filled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 52px;
+  padding: 0 6px;
+  background: var(--wash-green);
+  color: var(--trad-green);
+  border: 2px solid var(--trad-green);
+  box-shadow: 2px 2px 0 var(--trad-gold);
+  font-weight: 900;
+  animation: vocabTileReveal 320ms var(--ease-out-quint) both;
+}
+
+.vocab-dict-card {
+  margin-top: 10px;
+  padding: 13px 14px;
+  background: var(--warm-paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(36, 30, 28, 0.12);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.vd-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.vd-lbl {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 900;
+  background: var(--wash-blue);
+  color: var(--trad-blue);
+  border: 1px solid var(--trad-blue);
+  line-height: 1.35;
+}
+
+.vd-lbl.lbl-gold {
+  background: var(--wash-yellow);
+  color: var(--ink);
+  border-color: var(--trad-gold);
+}
+
+.vd-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.vd-rel-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 7px 9px;
+  background: var(--panel);
+  border: 1px dashed var(--line);
+}
+
+.vd-rel-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.vd-chip {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.vd-chip.chip-syn {
+  background: var(--wash-green);
+  color: var(--trad-green);
+}
+
+.vd-chip.chip-ant {
+  background: var(--wash-red);
+  color: var(--trad-red);
+}
+
+.vd-rel-words {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.vd-tip {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  border-top: 1px dashed var(--line);
+  padding-top: 7px;
+  line-height: 1.5;
+}
+
+.vocab-dict-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.vocab-dict-actions .btn {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+:root[data-theme="dark"] .q-mask-filled {
+  background: rgba(88, 138, 108, 0.28);
+  color: #a9d9bd;
+  border-color: #7eb896;
+}
+
+:root[data-theme="dark"] .vocab-dict-card {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
