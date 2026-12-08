@@ -14,8 +14,11 @@
       try {
         const saved = localStorage.getItem("princess_theme");
         document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+        const savedFont = localStorage.getItem("princess_font");
+        document.documentElement.dataset.font = savedFont === "kaiti" ? "kaiti" : "sans";
       } catch (e) {
         document.documentElement.dataset.theme = "light";
+        document.documentElement.dataset.font = "sans";
       }
     })();
   </script>
@@ -38,6 +41,7 @@
         <span class="star-glyph" aria-hidden="true">★</span>
         <span id="hdr-stars">0</span>
       </div>
+      <button class="tool-icon-btn tool-font-btn" id="btn-font-toggle" aria-label="切换国标正楷或黑体" title="切换正楷/黑体护眼字体">黑</button>
       <button class="tool-icon-btn" id="btn-theme-toggle" aria-label="切换日夜宣纸主题" title="切换日夜宣纸主题"></button>
       <button class="tool-icon-btn" id="btn-sound-toggle" aria-label="开关音效" title="开关音效"></button>
     </div>
@@ -77,9 +81,11 @@
   <script src="js/data.js"></script>
   <script src="js/data_full.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/learning_engine.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/games.js"></script>
   <script src="js/writing.js"></script>
+  <script src="js/cognitive_lab.js"></script>
   <script src="js/quietbook.js"></script>
   <script src="js/vouchers.js"></script>
   <script src="js/app.js"></script>

@@ -82,7 +82,13 @@ window.AppUI = (function () {
     const btn = document.getElementById("btn-theme-toggle");
     if (btn) btn.innerHTML = isDark ? SVG_SUN : SVG_MOON;
     const meta = document.getElementById("meta-theme-color");
-    if (meta) meta.setAttribute("content", isDark ? "#11100E" : "#F7F7F4");
+    if (meta) meta.setAttribute("content", isDark ? "#11100E" : "#F8F7F3");
+    const fontBtn = document.getElementById("btn-font-toggle");
+    if (fontBtn) {
+      const isKai = document.documentElement.dataset.font === "kaiti";
+      fontBtn.textContent = isKai ? "楷" : "黑";
+      fontBtn.classList.toggle("is-active", isKai);
+    }
   }
 
   function startCountdownLoop() {
@@ -163,6 +169,8 @@ window.AppUI = (function () {
 
     const essays = st.essays || [];
     const curUnit = labUnit[activeLab] || 0;
+    const fsrsDue = window.LearningEngine ? window.LearningEngine.getDueNodes() : [];
+    const atlas = window.LearningEngine ? window.LearningEngine.getKnowledgeAtlas() : null;
 
     const labMeta = {
       math: {
@@ -261,6 +269,18 @@ window.AppUI = (function () {
         ${nextQuest
           ? `<button class="btn btn-primary foil-shimmer btn-block" id="btn-hero-start">开始第 ${nextQuest.no} 关 · ${nextQuest.title} →</button>`
           : `<button class="btn btn-gold foil-shimmer btn-block" id="btn-hero-vouchers">今日已满星 · 去兑换奶茶奖励 →</button>`}
+        ${fsrsDue.length > 0 ? `
+          <button class="fsrs-rescue-strip" id="btn-fsrs-rescue">
+            <div class="fsrs-rescue-left">
+              <span class="fsrs-dot"></span>
+              <div>
+                <div class="fsrs-rescue-title">记忆急救站 · ${fsrsDue.length} 项快到遗忘临界点</div>
+                <div class="fsrs-rescue-sub">FSRS 智能挑出最容易忘的题，3 分钟抢救最值钱！</div>
+              </div>
+            </div>
+            <span class="fsrs-rescue-cta">抢救复习 →</span>
+          </button>
+        ` : ""}
       </section>
 
       <!-- 2. 中华传统色 × 日系绘本萌物 2×3 手工纸艺立体色卡 -->
@@ -354,6 +374,91 @@ window.AppUI = (function () {
           `).join("")}
         </div>
       </section>
+
+      <!-- 4. 认知效率实验室（4 大内生高卷入思维玩法 · 彻底告别死记硬背与盲猜） -->
+      <section class="ed-section">
+        <div class="section-head-row">
+          <h2 class="ed-h2">思维深度实验室</h2>
+          <span class="section-meta">动手理解 · 破除假掌握</span>
+        </div>
+        <div class="lab-grid">
+          <button class="lab-tile cog-lab-tile" data-cog-launch="two_tier">
+            <span class="lab-tile-art">${window.KawaiiArt.labIcon("twotier")}</span>
+            <div style="min-width:0;">
+              <div class="lab-tile-name">二阶原理诊断</div>
+              <div class="lab-tile-sub">结论+理由不瞎蒙</div>
+            </div>
+          </button>
+          <button class="lab-tile cog-lab-tile" data-cog-launch="math_sim">
+            <span class="lab-tile-art">${window.KawaiiArt.labIcon("sandbox")}</span>
+            <div style="min-width:0;">
+              <div class="lab-tile-name">数学直觉沙盒</div>
+              <div class="lab-tile-sub">点子阵与元角分钱盘</div>
+            </div>
+          </button>
+          <button class="lab-tile cog-lab-tile" data-cog-launch="parsons">
+            <span class="lab-tile-art">${window.KawaiiArt.labIcon("parsons")}</span>
+            <div style="min-width:0;">
+              <div class="lab-tile-name">段落排排站</div>
+              <div class="lab-tile-sub">踢掉流水账练作文骨</div>
+            </div>
+          </button>
+          <button class="lab-tile cog-lab-tile" data-cog-launch="error_detective">
+            <span class="lab-tile-art">${window.KawaiiArt.labIcon("detective")}</span>
+            <div style="min-width:0;">
+              <div class="lab-tile-name">马虎小熊查虫</div>
+              <div class="lab-tile-sub">当小老师抓作业错步</div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 5. 三上全科知识星图（博物图鉴 · 胜任感内驱可视化） -->
+      ${atlas ? `
+        <section class="ed-section">
+          <div class="section-head-row">
+            <h2 class="ed-h2">三上知识博物星图</h2>
+            <span class="section-meta">${atlas.fsrs.totalReviewed > 0 ? `记忆牢固度 ${atlas.fsrs.retentionAvg}%` : "点亮你的三年级版图"}</span>
+          </div>
+          <div class="atlas-card">
+            <div class="atlas-row">
+              <div class="atlas-row-head">
+                <span class="atlas-subj tone-math">天缥 · 数学</span>
+                <span class="atlas-val">口诀绿灯 ${atlas.math.mulGreen}/${atlas.math.mulTotal} · FSRS 稳固 ${atlas.math.mathSolid}</span>
+              </div>
+              <div class="atlas-bar-track"><div class="atlas-bar-fill fill-math" style="width:${Math.max(4, atlas.math.pct)}%;"></div></div>
+            </div>
+            <div class="atlas-row">
+              <div class="atlas-row-head">
+                <span class="atlas-subj tone-eng">竹青 · 英语</span>
+                <span class="atlas-val">已掌握 ${atlas.english.done}/${atlas.english.total} 词</span>
+              </div>
+              <div class="atlas-unit-cells">
+                ${atlas.english.units.map(u => `
+                  <div class="atlas-cell ${u.pct >= 60 ? "lit-eng" : u.pct > 0 ? "warm" : ""}">
+                    <span>${u.label}</span>
+                    <small>${u.done}/${u.total}</small>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+            <div class="atlas-row" style="margin-bottom:0;">
+              <div class="atlas-row-head">
+                <span class="atlas-subj tone-cn">妃色 · 语文</span>
+                <span class="atlas-val">全册 8 单元 · 作文 ${atlas.chinese.essays} 篇</span>
+              </div>
+              <div class="atlas-unit-cells cells-8">
+                ${atlas.chinese.units.map(u => `
+                  <div class="atlas-cell ${u.essayDone ? "lit-cn" : u.learned > 0 ? "warm" : ""}">
+                    <span>${u.unit}单</span>
+                    <small>${u.essayDone ? "文✓" : `${u.learned}词`}</small>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        </section>
+      ` : ""}
     `;
 
     const heroStart = container.querySelector("#btn-hero-start");
@@ -364,6 +469,20 @@ window.AppUI = (function () {
     if (heroVouchers) {
       heroVouchers.onclick = () => switchTab("vouchers");
     }
+    const rescueBtn = container.querySelector("#btn-fsrs-rescue");
+    if (rescueBtn) {
+      rescueBtn.onclick = () => launchGame("fsrs_rescue", null);
+    }
+    container.querySelectorAll("[data-cog-launch]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.playClick();
+        const kind = btn.getAttribute("data-cog-launch");
+        window.CognitiveLab.start(kind, (gotoTab) => {
+          if (gotoTab) switchTab(gotoTab);
+          else renderCurrentView();
+        });
+      };
+    });
 
     container.querySelectorAll("[data-quest-id]").forEach(btn => {
       btn.onclick = () => {
@@ -500,6 +619,9 @@ window.AppUI = (function () {
     const mulRedKeys = Object.keys(st.mulMatrix).filter(k => st.mulMatrix[k].status === "red");
     const engRedWords = window.APP_DATA.englishWords.filter(w => st.engMastery[w.id]?.status === "red");
     const cnWrongs = Object.values(st.cnWrong);
+    const fsrsDueList = window.LearningEngine ? window.LearningEngine.getDueNodes() : [];
+    const rapidLogs = st.rapidGuessLog || [];
+    const miscList = Object.values(st.misconceptions || {}).sort((a, b) => b.count - a.count);
 
     container.innerHTML = `
       <section class="ed-section">
@@ -556,6 +678,29 @@ window.AppUI = (function () {
           <div class="chip-list">
             ${st.mathWrong.slice(0, 8).map(m => `<span class="chip">${escHtml(m.label)} (${escHtml(m.detail)})</span>`).join("")}
           </div>` : ""}
+      </section>
+
+      <section class="ed-section">
+        <p class="eyebrow">FSRS & COGNITIVE RADAR</p>
+        <h2 class="ed-h2" style="margin-bottom:10px;">科学防遗忘与盲猜体检雷达</h2>
+        <div style="font-size:12.5px;font-weight:800;color:var(--trad-blue);margin-bottom:6px;">FSRS 即将遗忘必抽查（${fsrsDueList.length} 项）：</div>
+        <div class="chip-list" style="margin-bottom:12px;">
+          ${fsrsDueList.length === 0
+            ? `<span class="chip ok">暂无濒临遗忘项，记忆曲线健康</span>`
+            : fsrsDueList.slice(0, 8).map(n => `<span class="chip">${escHtml(n.label)} · 留存${n.retrievability}%</span>`).join("")}
+        </div>
+        <div style="font-size:12.5px;font-weight:800;color:var(--trad-red);margin-bottom:6px;">反盲猜护栏触发预警（近 30 次共 ${rapidLogs.length} 次）：</div>
+        <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;line-height:1.55;">
+          ${rapidLogs.length === 0
+            ? "未检测到快速瞎蒙行为，小公主审题很认真！"
+            : `最近一次：${escHtml(rapidLogs[0].date)} 在「${escHtml(rapidLogs[0].label)}」触发过快速连点保护，建议陪伴读题 2 分钟缓解畏难情绪。`}
+        </div>
+        <div style="font-size:12.5px;font-weight:800;color:var(--trad-gold);margin-bottom:6px;">高频原理迷思 Top 5（建议周末纸笔 3 分钟讲透）：</div>
+        <div class="chip-list">
+          ${miscList.length === 0
+            ? `<span class="chip ok">暂无明显原理误区记录</span>`
+            : miscList.slice(0, 5).map(m => `<span class="chip">${escHtml(m.title)}：${escHtml(m.misconception)} (${m.count}次)</span>`).join("")}
+        </div>
       </section>
 
       <section class="ed-section">
@@ -856,6 +1001,15 @@ window.AppUI = (function () {
     });
     document.getElementById("hdr-brand-btn").onclick = () => {
       if (currentTab !== "home") switchTab("home");
+    };
+    document.getElementById("btn-font-toggle").onclick = () => {
+      const cur = document.documentElement.dataset.font === "kaiti" ? "kaiti" : "sans";
+      const next = cur === "kaiti" ? "sans" : "kaiti";
+      document.documentElement.dataset.font = next;
+      try { localStorage.setItem("princess_font", next); } catch (e) {}
+      syncThemeButton();
+      window.AppSound.playClick();
+      window.AppUI.toast(next === "kaiti" ? "已切换为国标正楷护眼字体（适合三年级识字）" : "已切换为清晰无衬线黑体");
     };
     document.getElementById("btn-theme-toggle").onclick = () => {
       const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";

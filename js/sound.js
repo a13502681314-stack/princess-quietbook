@@ -98,16 +98,25 @@ window.AppSound = (function () {
     }
   }
 
-  // 中文温柔朗读（用于小公主作文回听）
-  function speakChinese(text) {
+  let lastCnSpoken = "";
+  let lastCnAt = 0;
+
+  // 中文温柔朗读（严格遵循多邻国慢放机制：连续二次点击自动切 0.72× 慢速清晰带读！）
+  function speakChinese(text, forceSlow) {
     if (!("speechSynthesis" in window)) {
-      return false;
+      return { ok: false, slow: false };
     }
     try {
+      const now = Date.now();
+      const autoSlow = !forceSlow && text === lastCnSpoken && (now - lastCnAt) < 12000;
+      const isSlow = !!(forceSlow || autoSlow);
+      lastCnSpoken = isSlow ? "" : text;
+      lastCnAt = now;
+
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = "zh-CN";
-      u.rate = 0.92;
+      u.rate = isSlow ? 0.72 : 0.94;
       u.pitch = 1.04;
       const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
       const preferred =
@@ -115,9 +124,9 @@ window.AppSound = (function () {
         voices.find(v => /zh/i.test(v.lang));
       if (preferred) u.voice = preferred;
       window.speechSynthesis.speak(u);
-      return true;
+      return { ok: true, slow: isSlow };
     } catch (e) {
-      return false;
+      return { ok: false, slow: false };
     }
   }
 

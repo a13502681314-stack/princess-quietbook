@@ -630,8 +630,9 @@ window.AppWriting = (function () {
       wbSpeak.onclick = () => {
         const cur = window.APP_DATA.writingBubbles[bubbleIdx];
         const combined = cur.steps.map((s, i) => bubblePicks[i] !== null ? s.cards[bubblePicks[i]] : "").filter(Boolean).join("");
-        const ok = window.AppSound.speakChinese(`原来的短句子是：${cur.boring}。施完五感魔法变成：${combined}`);
-        if (!ok) window.AppUI.toast("当前浏览器不支持中文朗读");
+        const res = window.AppSound.speakChinese(`原来的短句子是：${cur.boring}。施完五感魔法变成：${combined}`);
+        if (!res || !res.ok) window.AppUI.toast("当前浏览器不支持中文朗读");
+        else if (res.slow) window.AppUI.toast("已切换为 0.72× 慢速清晰朗读");
       };
     }
 
@@ -812,8 +813,9 @@ window.AppWriting = (function () {
     if (readBtn) {
       readBtn.onclick = () => {
         const text = `${draftTitle || activePrompt.defaultTitle}。${draftParagraphs.join("。")}`;
-        const ok = window.AppSound.speakChinese(text);
-        if (!ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+        const res = window.AppSound.speakChinese(text);
+        if (!res || !res.ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+        else if (res.slow) window.AppUI.toast("已切换为 0.72× 慢速朗读");
       };
     }
 
@@ -893,8 +895,9 @@ window.AppWriting = (function () {
       detailRead.onclick = () => {
         const es = (window.AppStore.getState().essays || []).find(x => x.id === viewingEssayId);
         if (es) {
-          const ok = window.AppSound.speakChinese(`${es.title}。${(es.paragraphs || []).join("。")}`);
-          if (!ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+          const res = window.AppSound.speakChinese(`${es.title}。${(es.paragraphs || []).join("。")}`);
+          if (!res || !res.ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+          else if (res.slow) window.AppUI.toast("已切换为 0.72× 慢速朗读");
         }
       };
     }

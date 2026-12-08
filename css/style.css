@@ -1927,7 +1927,7 @@ html, body {
 }
 
 .writing-entry-kicker {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   color: var(--trad-red);
   letter-spacing: 0.03em;
@@ -1942,7 +1942,7 @@ html, body {
 }
 
 .writing-entry-sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-soft);
   line-height: 1.35;
 }
@@ -2896,6 +2896,637 @@ html, body {
 :root[data-theme="dark"] .prompt-card-band.tone-math { background: rgba(90, 131, 150, 0.28); }
 :root[data-theme="dark"] .prompt-card-band.tone-eng  { background: rgba(88, 138, 108, 0.28); }
 :root[data-theme="dark"] .prompt-card-band.tone-gold { background: rgba(196, 154, 62, 0.28); }
+
+/* =========================================================
+ * 认知科学效率系统 · GB 40070-2021 护眼大字号/正楷切换/大热区
+ * + FSRS 防遗忘急救 + 4 大内生新玩法 + 考场对齐卡 + 知识博物星图
+ * ========================================================= */
+:root[data-font="kaiti"] {
+  --font-body: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", "PingFang SC", serif;
+}
+
+.tool-font-btn {
+  font-family: var(--font-title);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.tool-font-btn.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--inverse);
+}
+
+/* GB 40070-2021 三年级答题护眼大字号与大热区（≥ 58px，热区间距 ≥ 14px，防误触） */
+.q-gb-body {
+  font-size: 19px !important;
+  line-height: 1.78 !important;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.option-gb {
+  min-height: 58px;
+  padding: 14px 16px !important;
+  line-height: 1.5;
+}
+
+.options-grid {
+  gap: 12px;
+}
+
+/* 答题层四周内收消除 10px 窄缝误触，底部操作保持明确大间距 */
+.game-overlay {
+  padding: 16px 18px 36px;
+}
+
+.q-top-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.btn-voice-chip {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  background: var(--warm-paper);
+  border: 1px solid var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.btn-voice-chip:active {
+  background: var(--wash-yellow);
+}
+
+.rematch-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 5px;
+  background: var(--trad-red);
+  color: #f8f7f3;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* 反快速盲猜：柔和半透明暂停锁（不惩罚、不刺眼） */
+.is-metacog-locked {
+  opacity: 0.42;
+  pointer-events: none;
+  filter: grayscale(0.25);
+  transition: opacity 220ms ease;
+}
+
+/* 首页 FSRS 防遗忘急救条 */
+.fsrs-rescue-strip {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 13px;
+  background: var(--wash-blue);
+  border: 1.5px solid var(--trad-blue);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fsrs-rescue-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fsrs-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--trad-red);
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(145, 50, 61, 0.22);
+}
+
+.fsrs-rescue-title {
+  font-family: var(--font-title);
+  font-size: 14.5px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.fsrs-rescue-sub {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 1px;
+}
+
+.fsrs-rescue-cta {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  background: var(--trad-blue);
+  color: #f8f7f3;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 思维深度实验室入口微调 */
+.cog-lab-tile {
+  border-left: 3px solid var(--ink);
+}
+
+/* 二阶原理诊断与验证条 */
+.cog-sub-note {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  margin-bottom: 10px;
+}
+
+.cog-verified-bar {
+  padding: 9px 12px;
+  background: var(--wash-green);
+  border-left: 3px solid var(--trad-green);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* 数学直觉微仿真：点子阵魔方 + 元角分钱盘 */
+.sim-stage-box {
+  padding: 13px;
+  background: var(--warm-paper);
+  border: 1.5px solid var(--ink);
+  margin: 10px 0 12px;
+}
+
+.sim-live-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.sim-split-eq {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--trad-red);
+}
+
+.sim-dot-canvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 4px;
+  overflow-x: auto;
+}
+
+.sim-dot-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.sim-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  transition: transform 180ms var(--ease-out-quint), background 180ms ease;
+}
+
+.sim-dot.dot-a { background: #6b9cb2; }
+.sim-dot.dot-b { background: #e89aa4; }
+.sim-dot.has-split-gap {
+  margin-left: 14px;
+  position: relative;
+}
+
+.sim-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.sim-ctrl-group {
+  padding: 9px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.sim-ctrl-lbl {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.sim-btn-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+
+.sim-step-btn {
+  min-height: 46px;
+  font-size: 20px;
+  font-weight: 900;
+  padding: 0;
+}
+
+.sim-action-bar {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr 1.15fr;
+  gap: 8px;
+}
+
+/* 元角分小数数位牌与钱币按钮 */
+.decimal-board {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.dec-col {
+  flex: 1;
+  max-width: 96px;
+  background: var(--panel);
+  border: 1.5px solid var(--ink);
+  padding: 8px 4px;
+  text-align: center;
+}
+
+.dec-place {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.dec-num {
+  display: block;
+  font-family: var(--font-title);
+  font-size: 32px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dec-dot {
+  font-family: var(--font-title);
+  font-size: 36px;
+  font-weight: 900;
+  color: var(--trad-red);
+  line-height: 0.9;
+  padding-bottom: 6px;
+}
+
+.decimal-tray-preview {
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.decimal-tray-preview strong {
+  color: var(--trad-red);
+  font-size: 16px;
+}
+
+.coin-pad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.coin-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coin-btn {
+  min-height: 58px;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-title);
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(36, 30, 28, 0.16);
+}
+
+.coin-btn:active { transform: translateY(1px); }
+.coin-yuan { background: var(--wash-yellow); }
+.coin-jiao { background: var(--wash-blue); }
+.coin-fen  { background: var(--wash-green); }
+
+/* 帕森斯段落排排站（行级绿/黄/红反馈） */
+.parsons-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.parsons-slot {
+  width: 100%;
+  min-height: 56px;
+  padding: 9px 11px;
+  background: var(--panel-soft);
+  border: 1.5px dashed var(--line-strong);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.parsons-slot.filled {
+  background: var(--panel);
+  border-style: solid;
+  border-color: var(--ink);
+}
+
+.parsons-slot.fb-ok    { background: var(--wash-green); border-color: var(--trad-green); }
+.parsons-slot.fb-move  { background: var(--wash-yellow); border-color: var(--trad-gold); }
+.parsons-slot.fb-wrong { background: var(--wash-red); border-color: var(--trad-red); }
+
+.parsons-slot-no {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--trad-blue);
+}
+
+.parsons-slot-txt {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.parsons-pool-lbl {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--trad-red);
+  margin-bottom: 7px;
+}
+
+.parsons-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.parsons-chip {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  background: var(--warm-paper);
+  border: 1px solid var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.parsons-chip.used {
+  opacity: 0.36;
+  cursor: default;
+}
+
+/* 马虎小熊错例侦探作业本 */
+.ed-notebook-sheet {
+  background: var(--warm-paper);
+  border: 1.5px solid var(--ink);
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
+.ed-notebook-hdr {
+  font-family: var(--font-title);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--trad-red);
+  margin-bottom: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.ed-step-row {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 11px;
+  margin-bottom: 7px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.55;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ed-step-row:last-child { margin-bottom: 0; }
+.ed-step-row.is-clickable { cursor: pointer; }
+.ed-step-row.is-clickable:active { background: var(--wash-yellow); border-color: var(--ink); }
+.ed-step-row.is-bug-found { background: var(--wash-red); border: 1.5px solid var(--trad-red); font-weight: 800; }
+
+.ed-tap-hint {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* 15 秒考场拿分对齐卡（Concept Anchor） */
+.anchor-card {
+  margin-top: 16px;
+  padding: 18px 16px;
+  background: var(--warm-paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 4px 0 var(--line-strong), var(--shadow-card);
+}
+
+.anchor-kicker {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--trad-red);
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.anchor-title {
+  margin: 0 0 14px;
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.anchor-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.anchor-box {
+  padding: 11px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+}
+
+.anchor-box.is-exam {
+  background: var(--wash-blue);
+  border: 1.5px solid var(--trad-blue);
+}
+
+.anchor-box-lbl {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.anchor-box.is-exam .anchor-box-lbl { color: var(--trad-blue); }
+
+.anchor-box-txt {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.anchor-arrow {
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--trad-red);
+}
+
+.anchor-life-box {
+  padding: 10px 12px;
+  background: var(--wash-green);
+  border-left: 3px solid var(--trad-green);
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+/* 三上知识博物星图 */
+.atlas-card {
+  padding: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-card);
+}
+
+.atlas-row { margin-bottom: 13px; }
+
+.atlas-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.atlas-subj {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 2px 7px;
+  color: var(--ink);
+}
+
+.atlas-subj.tone-math { background: var(--wash-blue); }
+.atlas-subj.tone-eng  { background: var(--wash-green); }
+.atlas-subj.tone-cn   { background: var(--wash-red); }
+
+.atlas-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.atlas-bar-track {
+  height: 10px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+}
+
+.atlas-bar-fill { height: 100%; transition: width 300ms var(--ease-out-quint); }
+.atlas-bar-fill.fill-math { background: var(--trad-blue); }
+
+.atlas-unit-cells {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.atlas-unit-cells.cells-8 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.atlas-cell {
+  padding: 6px 2px;
+  text-align: center;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.atlas-cell span { font-size: 12px; font-weight: 900; color: var(--ink); }
+.atlas-cell small { font-size: 12px; color: var(--muted); }
+.atlas-cell.warm { background: var(--wash-yellow); border-color: var(--trad-gold); }
+.atlas-cell.lit-eng { background: var(--wash-green); border-color: var(--trad-green); }
+.atlas-cell.lit-cn { background: var(--wash-red); border-color: var(--trad-red); }
+
+/* 松烟夜色模式下的新增认知组件护眼适配 */
+:root[data-theme="dark"] .fsrs-rescue-strip {
+  background: rgba(90, 131, 150, 0.22);
+  border-color: #7ca7bd;
+}
+:root[data-theme="dark"] .anchor-box.is-exam {
+  background: rgba(90, 131, 150, 0.22);
+  border-color: #7ca7bd;
+}
+:root[data-theme="dark"] .anchor-life-box {
+  background: rgba(88, 138, 108, 0.22);
+}
+:root[data-theme="dark"] .coin-yuan { background: rgba(196, 154, 62, 0.34); }
+:root[data-theme="dark"] .coin-jiao { background: rgba(90, 131, 150, 0.34); }
+:root[data-theme="dark"] .coin-fen  { background: rgba(88, 138, 108, 0.34); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

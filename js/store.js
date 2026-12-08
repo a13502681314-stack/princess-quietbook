@@ -19,7 +19,10 @@ window.AppStore = (function () {
       if (s.unlockDefault) unlocked[s.id] = true;
     });
     return {
-      version: 1,
+      version: 2,
+      gradeLevel: 3,
+      fontMode: "sans", // sans(清晰黑体) | kaiti(国标正楷)
+      voiceGuideOn: true,
       childName: "小公主",
       parentPin: "1234",
       soundOn: true,
@@ -39,6 +42,14 @@ window.AppStore = (function () {
       cnWrong: {},
       // 数学错题集（非乘法表）
       mathWrong: [],
+      // FSRS 间隔重复记忆节点：{ [nodeKey]: { s, d, reps, lapses, dueAt, lastAt, subject, label, unit } }
+      fsrs: {},
+      // 反盲猜触发记录（供爸爸看板发现畏难敷衍苗头）
+      rapidGuessLog: [],
+      // 高频迷思概念记录：{ [id]: { title, misconception, subject, count, lastAt } }
+      misconceptions: {},
+      // 认知实验室完成统计（微仿真 / 二阶诊断 / 帕森斯 / 错例侦探）
+      labStats: { two_tier: 0, math_sim: 0, parsons: 0, error_detective: 0 },
       // 安静书：已解锁贴纸（闯关自动点亮对应固定陈列坑位）
       unlockedStickers: unlocked,
       // 奖励券模板（支持家长自定义增删改）
@@ -63,7 +74,11 @@ window.AppStore = (function () {
       return Object.assign(base, parsed, {
         unlockedStickers: Object.assign({}, base.unlockedStickers, parsed.unlockedStickers || {}),
         essays: Array.isArray(parsed.essays) ? parsed.essays : [],
-        bubbleRewards: parsed.bubbleRewards && typeof parsed.bubbleRewards === "object" ? parsed.bubbleRewards : {}
+        bubbleRewards: parsed.bubbleRewards && typeof parsed.bubbleRewards === "object" ? parsed.bubbleRewards : {},
+        fsrs: parsed.fsrs && typeof parsed.fsrs === "object" ? parsed.fsrs : {},
+        rapidGuessLog: Array.isArray(parsed.rapidGuessLog) ? parsed.rapidGuessLog : [],
+        misconceptions: parsed.misconceptions && typeof parsed.misconceptions === "object" ? parsed.misconceptions : {},
+        labStats: Object.assign({}, base.labStats, parsed.labStats || {})
       });
     } catch (e) {
       return defaultState();
@@ -216,6 +231,41 @@ window.AppStore = (function () {
       state.mathWrong.unshift({ label, detail, tip, count: 1, date: todayStr() });
       if (state.mathWrong.length > 30) state.mathWrong.pop();
     }
+    save();
+  }
+
+  // ---- 认知科学诊断数据写入（盲猜保护 / 高频迷思 / 实验室计数） ----
+  function recordRapidGuess(subject, modeLabel) {
+    if (!Array.isArray(state.rapidGuessLog)) state.rapidGuessLog = [];
+    state.rapidGuessLog.unshift({
+      date: todayStr(),
+      at: Date.now(),
+      subject,
+      label: modeLabel || subject
+    });
+    if (state.rapidGuessLog.length > 30) state.rapidGuessLog.pop();
+    save();
+  }
+
+  function recordMisconception(id, title, misconception, subject) {
+    if (!state.misconceptions) state.misconceptions = {};
+    const rec = state.misconceptions[id] || { title, misconception, subject, count: 0, lastAt: "" };
+    rec.count += 1;
+    rec.lastAt = todayStr();
+    state.misconceptions[id] = rec;
+    save();
+  }
+
+  function clearMisconception(id) {
+    if (state.misconceptions && state.misconceptions[id]) {
+      delete state.misconceptions[id];
+      save();
+    }
+  }
+
+  function recordLabStat(kind) {
+    if (!state.labStats) state.labStats = { two_tier: 0, math_sim: 0, parsons: 0, error_detective: 0 };
+    state.labStats[kind] = (state.labStats[kind] || 0) + 1;
     save();
   }
 
@@ -378,6 +428,10 @@ window.AppStore = (function () {
     recordCnWrong,
     clearCnWrong,
     recordMathWrong,
+    recordRapidGuess,
+    recordMisconception,
+    clearMisconception,
+    recordLabStat,
     claimVoucher,
     redeemVoucher,
     extendVoucher,
