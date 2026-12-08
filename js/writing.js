@@ -163,10 +163,39 @@ window.AppWriting = (function () {
     bindEvents(overlay);
   }
 
-  // ---- 玩法 A：句子吹泡泡（绘本贴图 × 可视化五感泡泡舞台） ----
+  function getBubblePhotoSrc(id) {
+    const rel = `img/${id}.webp`;
+    if (window.APP_OFFLINE_IMAGES && window.APP_OFFLINE_IMAGES[rel]) {
+      return window.APP_OFFLINE_IMAGES[rel];
+    }
+    return rel;
+  }
+
+  function openPhotoLightbox(title, tag, src) {
+    window.AppUI.openModal(`
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <div>
+          <div style="font-size:11px;font-weight:800;color:var(--trad-red);">${escHtml(tag)} · 仔细观察画面细节</div>
+          <h3 style="margin:0;font-family:var(--font-title);font-size:17px;">${escHtml(title)}</h3>
+        </div>
+        <button class="btn btn-soft btn-sm" id="lb-close">关闭</button>
+      </div>
+      <div class="photo-lightbox-frame">
+        <img src="${escHtml(src)}" alt="${escHtml(title)}" />
+      </div>
+      <div style="margin-top:8px;font-size:12px;color:var(--muted);line-height:1.5;">
+        找找画面里的颜色、光线、小纹理和氛围，看看能用哪些好句子把它们写活！
+      </div>
+    `, (modalEl) => {
+      modalEl.querySelector("#lb-close").onclick = window.AppUI.closeModal;
+    });
+  }
+
+  // ---- 玩法 A：句子吹泡泡（全宽真实氛围摄影大图 + 极简迷你五感胶囊） ----
   function renderBubblesView() {
     const list = window.APP_DATA.writingBubbles || [];
     const cur = list[bubbleIdx] || list[0];
+    const photoSrc = getBubblePhotoSrc(cur.id);
     const pickedTexts = cur.steps.map((s, i) => bubblePicks[i] !== null ? s.cards[bubblePicks[i]] : "");
     const combined = pickedTexts.filter(Boolean).join("");
     const boringLen = countChars(cur.boring);
@@ -178,41 +207,38 @@ window.AppWriting = (function () {
     const st = window.AppStore.getState();
     const todayDone = (st.bubbleRewards && st.bubbleRewards[todayKey]) || [];
     const alreadyClaimed = todayDone.includes(cur.id);
-    const senseNames = ["眼睛看", "动与声", "味与心"];
+    const senseNames = ["看画面", "动与声", "味与心"];
     const senseTones = ["orb-blue", "orb-green", "orb-red"];
 
     return `
       <div class="writing-intro-strip">
-        <strong>每日 2 分钟绘本吹泡泡：</strong>点下面 3 步五感积木，吹亮 3 个魔法泡泡把短句变成 80+ 字画面段，吹满还能拆安静书贴纸盲盒！
+        <strong>看大图吹泡泡：</strong>先仔细观察这张高清实景照片里的光影和细节，再点 3 步卡片，把干瘪短句变成 80+ 字生动好段！
       </div>
 
       <div class="unit-pills writing-topic-pills">
         ${list.map((b, i) => `
           <button class="unit-pill bubble-topic-pill ${i === bubbleIdx ? "active" : ""}" data-wb-idx="${i}">
-            <span class="pill-mini-art">${window.KawaiiArt.writingSceneArt(b.id)}</span>
+            <img class="pill-mini-photo" src="${escHtml(getBubblePhotoSrc(b.id))}" alt="" loading="lazy" />
             <span>${escHtml(b.title)}${todayDone.includes(b.id) ? " ✓" : ""}</span>
           </button>
         `).join("")}
       </div>
 
-      <!-- 绘本主题贴图 × 3 枚动态膨胀五感泡泡舞台 -->
+      <!-- 全宽电影光影实景大图舞台 + 底部极简迷你五感状态条 -->
       <div class="bubble-theater ${allPicked ? "is-full" : ""}" data-lit="${pickedCount}">
-        <div class="bubble-theater-top">
-          <div class="bubble-hero-sticker ${allPicked ? "is-happy" : ""}">
-            ${window.KawaiiArt.writingSceneArt(cur.id)}
+        <div class="bubble-photo-stage" id="wb-open-lightbox" role="button" tabindex="0" aria-label="点击放大查看实景照片">
+          <img class="bubble-photo-img" src="${escHtml(photoSrc)}" alt="${escHtml(cur.title)}" />
+          <div class="bubble-photo-vignette"></div>
+          <div class="bubble-photo-top-row">
+            <span class="bubble-photo-tag">${escHtml(cur.tag)}</span>
+            <span class="bubble-photo-zoom">点图放大细看</span>
           </div>
-          <div class="bubble-theater-meta">
-            <div class="bubble-theater-kicker">${escHtml(cur.tag)} · 绘本贴图舞台</div>
-            <div class="bubble-theater-title">${escHtml(cur.title)}</div>
-            <div class="bubble-orb-row">
+          <div class="bubble-photo-caption">
+            <div class="bubble-photo-title">${escHtml(cur.title)}</div>
+            <div class="bubble-mini-senses" aria-label="五感点亮状态">
               ${cur.steps.map((_, idx) => {
                 const lit = bubblePicks[idx] !== null;
-                return `
-                  <div class="sense-orb ${senseTones[idx]} ${lit ? "is-lit" : ""}">
-                    <span class="sense-orb-ic">${window.KawaiiArt.senseIcon(idx)}</span>
-                    <span class="sense-orb-lbl">${senseNames[idx]}</span>
-                  </div>
-                `;
+                return `<span class="mini-sense-pill ${senseTones[idx]} ${lit ? "is-lit" : ""}">${lit ? "✓ " : ""}${senseNames[idx]}</span>`;
               }).join("")}
             </div>
           </div>
@@ -226,19 +252,19 @@ window.AppWriting = (function () {
         <div class="bubble-result-card ${allPicked ? "is-full" : ""}">
           <div class="bubble-result-head">
             <span class="bubble-badge-gold">${allPicked ? "泡泡吹满啦 ★" : `已点亮 ${pickedCount} / 3 个泡泡`}</span>
-            <span class="bubble-len-num">${nowLen} 字 ${combined ? `(涨了 +${Math.max(0, nowLen - boringLen)} 字)` : "· 点下方卡片吹泡泡"}</span>
+            <span class="bubble-len-num">${nowLen} 字 ${combined ? `(涨了 +${Math.max(0, nowLen - boringLen)} 字)` : "· 对照大图选句"}</span>
           </div>
           <div class="bubble-result-text">
             ${combined
               ? pickedTexts.map((t, idx) => t ? `<span class="bubble-seg seg-${idx}">${escHtml(t)}</span>` : "").join("")
-              : `<span class="bubble-placeholder">点选下面的「眼睛看 / 动与声 / 味与心」积木卡，看着 3 个魔法泡泡一个个亮起来！</span>`}
+              : `<span class="bubble-placeholder">仔细看看上面的照片，再点选下面 3 步句子，把照片里的光影、声音和味道都写出来吧！</span>`}
           </div>
           ${combined ? `
             <div class="bubble-result-actions">
               <button class="btn btn-soft btn-sm" id="wb-speak-compare">🔊 朗读对比</button>
               ${allPicked && !alreadyClaimed ? `<button class="btn btn-gold btn-sm foil-shimmer" id="wb-claim-star">拆贴纸盲盒 +2 ★</button>` : ""}
               ${allPicked && alreadyClaimed ? `<span class="state-stamp done">今日已领奖</span>` : ""}
-              <button class="btn btn-soft btn-sm" id="wb-next-topic">换下一张贴图 →</button>
+              <button class="btn btn-soft btn-sm" id="wb-next-topic">换下一张图 →</button>
             </div>
           ` : ""}
         </div>
@@ -252,7 +278,7 @@ window.AppWriting = (function () {
                 <span class="step-sense-ic">${window.KawaiiArt.senseIcon(sIdx)}</span>
                 <span>${escHtml(step.label)}</span>
               </span>
-              ${bubblePicks[sIdx] !== null ? `<span class="state-stamp done">泡泡已亮</span>` : `<span class="bubble-step-hint">点选 1 张</span>`}
+              ${bubblePicks[sIdx] !== null ? `<span class="state-stamp done">已选</span>` : `<span class="bubble-step-hint">点选 1 张</span>`}
             </div>
             <div class="writing-card-stack">
               ${step.cards.map((c, cIdx) => `
@@ -568,6 +594,15 @@ window.AppWriting = (function () {
     });
 
     // ---- 吹泡泡事件 ----
+    const lbTrigger = overlay.querySelector("#wb-open-lightbox");
+    if (lbTrigger) {
+      lbTrigger.onclick = () => {
+        window.AppSound.playClick();
+        const cur = window.APP_DATA.writingBubbles[bubbleIdx];
+        if (cur) openPhotoLightbox(cur.title, cur.tag, getBubblePhotoSrc(cur.id));
+      };
+    }
+
     overlay.querySelectorAll("[data-wb-idx]").forEach(btn => {
       btn.onclick = () => {
         window.AppSound.stopSpeech();
