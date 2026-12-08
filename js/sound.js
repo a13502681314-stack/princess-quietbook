@@ -304,6 +304,80 @@ window.AppSound = (function () {
     } catch (e) {}
   }
 
+  // ---- 单个英文字母清晰发音（A–Z 预生成微软真人 MP3） ----
+  function speakEnglishLetter(ch) {
+    const c = String(ch || "").trim().toLowerCase();
+    if (!/^[a-z]$/.test(c)) return false;
+    stopSpeech();
+    const token = playToken;
+    const localSrc = resolveLocalAudioSrc("en", `letter:${c}`);
+    if (localSrc) {
+      return playAudioSrc(localSrc, 1.0, token, null, () => {
+        speakViaSynth(c.toUpperCase(), "en-US", 0.85, token);
+      });
+    }
+    return speakViaSynth(c.toUpperCase(), "en-US", 0.85, token);
+  }
+
+  // ---- 逐字母亮灯拼读 → 紧接整词标准连读（杜绝“点得快没记住”） ----
+  // onStep(idx): 0..N-1 为当前朗读字母序号；-1 为整词连读高亮；-2 为播完收尾
+  function speakEnglishSpell(word, onStep, onDone) {
+    const clean = String(word == null ? "" : word).trim();
+    const letters = clean.toLowerCase().replace(/[^a-z]/g, "").split("");
+    if (!letters.length) return false;
+
+    stopSpeech();
+    const token = playToken;
+    let i = 0;
+
+    function nextLetter() {
+      if (token !== playToken) return;
+      if (i >= letters.length) {
+        // 全部字母拼读完毕，微停 200ms 后整词连读
+        setTimeout(() => {
+          if (token !== playToken) return;
+          if (onStep) onStep(-1);
+          const wordSrc = resolveLocalAudioSrc("en", clean);
+          const finish = () => {
+            if (token !== playToken) return;
+            if (onStep) onStep(-2);
+            if (onDone) onDone();
+          };
+          if (wordSrc) {
+            playAudioSrc(wordSrc, 1.0, token, finish, () => {
+              if (!speakViaSynth(clean, "en-US", 0.88, token, finish)) finish();
+            });
+          } else {
+            const ydUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
+            playAudioSrc(ydUrl, 1.0, token, finish, () => {
+              if (!speakViaSynth(clean, "en-US", 0.88, token, finish)) finish();
+            });
+          }
+        }, 200);
+        return;
+      }
+
+      const idx = i++;
+      const ch = letters[idx];
+      if (onStep) onStep(idx);
+      const afterOne = () => {
+        if (token !== playToken) return;
+        setTimeout(nextLetter, 95);
+      };
+      const src = resolveLocalAudioSrc("en", `letter:${ch}`);
+      if (src) {
+        playAudioSrc(src, 1.08, token, afterOne, () => {
+          if (!speakViaSynth(ch.toUpperCase(), "en-US", 0.9, token, afterOne)) afterOne();
+        });
+      } else {
+        if (!speakViaSynth(ch.toUpperCase(), "en-US", 0.9, token, afterOne)) afterOne();
+      }
+    }
+
+    nextLetter();
+    return true;
+  }
+
   // ---- 英文朗读（站内/内联真人 MP3 首选 → 有道在线英音音频兜底 → 原生语音兜底） ----
   function speakEnglish(text, slow) {
     const clean = String(text == null ? "" : text).trim();
@@ -428,6 +502,8 @@ window.AppSound = (function () {
     playStickerPop,
     playStamp,
     speakEnglish,
+    speakEnglishLetter,
+    speakEnglishSpell,
     speakChinese,
     speakChineseQueue,
     stopSpeech,

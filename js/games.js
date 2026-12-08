@@ -574,6 +574,82 @@ window.AppGames = (function () {
     }));
   }
 
+  // ---- 三上全册 88 词自然拼读音节切分表（用于记忆卡按音节色块可视化） ----
+  const ENG_SYLLABLES = {
+    name: ["name"], nice: ["nice"], ear: ["ear"], hand: ["hand"], eye: ["eye"],
+    mouth: ["mouth"], arm: ["arm"], share: ["share"], smile: ["smile"],
+    listen: ["lis", "ten"], help: ["help"], friend: ["friend"], good: ["good"],
+    mum: ["mum"], dad: ["dad"], grandma: ["grand", "ma"], grandpa: ["grand", "pa"],
+    mother: ["moth", "er"], father: ["fa", "ther"], sister: ["sis", "ter"],
+    brother: ["broth", "er"], family: ["fam", "i", "ly"], baby: ["ba", "by"],
+    uncle: ["un", "cle"], aunt: ["aunt"], cousin: ["cous", "in"], big: ["big"], small: ["small"],
+    pet: ["pet"], dog: ["dog"], cat: ["cat"], fish: ["fish"], bird: ["bird"],
+    rabbit: ["rab", "bit"], zoo: ["zoo"], fox: ["fox"], panda: ["pan", "da"],
+    cute: ["cute"], monkey: ["mon", "key"], tiger: ["ti", "ger"],
+    elephant: ["el", "e", "phant"], lion: ["li", "on"], giraffe: ["gi", "raffe"],
+    tall: ["tall"], fast: ["fast"],
+    apple: ["ap", "ple"], banana: ["ba", "na", "na"], orange: ["or", "ange"],
+    grape: ["grape"], farm: ["farm"], air: ["air"], school: ["school"],
+    garden: ["gar", "den"], water: ["wa", "ter"], flower: ["flow", "er"],
+    grass: ["grass"], tree: ["tree"], sun: ["sun"], plant: ["plant"],
+    colour: ["col", "our"], red: ["red"], blue: ["blue"], green: ["green"],
+    yellow: ["yel", "low"], purple: ["pur", "ple"], brown: ["brown"],
+    pink: ["pink"], white: ["white"], black: ["black"], bear: ["bear"],
+    duck: ["duck"], sea: ["sea"], draw: ["draw"],
+    one: ["one"], two: ["two"], three: ["three"], four: ["four"], five: ["five"],
+    six: ["six"], seven: ["sev", "en"], eight: ["eight"], nine: ["nine"], ten: ["ten"],
+    cake: ["cake"], eat: ["eat"], cut: ["cut"], old: ["old"], year: ["year"]
+  };
+
+  function getWordSyllables(word) {
+    const clean = String(word || "").toLowerCase().replace(/[^a-z]/g, "");
+    return ENG_SYLLABLES[clean] || [clean];
+  }
+
+  // 生成「目标词字母 + 2 枚音近/形近易混词外干扰字母」防乱点凑对积木池
+  const DECOY_NEIGHBORS = {
+    a: ["e", "o", "u"], e: ["a", "i", "o"], i: ["e", "y", "a"], o: ["a", "u", "e"], u: ["o", "a", "e"],
+    b: ["d", "p", "h"], d: ["b", "t", "p"], p: ["b", "q", "t"], m: ["n", "w", "r"], n: ["m", "r", "l"],
+    c: ["s", "k", "g"], k: ["c", "g", "t"], g: ["j", "q", "c"], t: ["d", "f", "l"], f: ["v", "t", "p"],
+    s: ["c", "z", "x"], r: ["l", "n", "t"], l: ["r", "i", "t"], w: ["m", "v", "u"], y: ["i", "j", "v"],
+    h: ["n", "b", "k"], v: ["f", "w", "u"], z: ["s", "x", "c"], j: ["g", "y", "i"], q: ["p", "g", "k"], x: ["s", "z", "k"]
+  };
+
+  function makeSpellQuestionObj(w, isRematch) {
+    const letters = w.word.toLowerCase().split("");
+    const letterSet = new Set(letters);
+    const decoys = [];
+    const candPool = [];
+    letters.forEach(ch => {
+      (DECOY_NEIGHBORS[ch] || []).forEach(d => {
+        if (!letterSet.has(d)) candPool.push(d);
+      });
+    });
+    const fallback = "aeioudpbmnrsltcfgh".split("").filter(ch => !letterSet.has(ch));
+    const merged = shuffle([...new Set(candPool)]).concat(shuffle(fallback));
+    for (const d of merged) {
+      if (decoys.length >= 2) break;
+      if (!decoys.includes(d)) decoys.push(d);
+    }
+    const rawTiles = [
+      ...letters.map((ch, idx) => ({ id: idx, ch, isDecoy: false })),
+      ...decoys.map((ch, idx) => ({ id: letters.length + idx, ch, isDecoy: true }))
+    ];
+    return {
+      type: "eng_spell",
+      wordObj: w,
+      letters,
+      tiles: shuffle(rawTiles),
+      picked: [],         // 按顺序锁定的正确 tile ids
+      slotWrongCount: 0,  // 当前空格连续点错次数
+      scaffActive: false, // 连错 2 次触发自然拼读示范模板
+      usedScaffold: false,// 是否靠提示/熔断示范完成（用于触发末尾无提示回马枪）
+      solved: false,
+      _isRematch: !!isRematch,
+      _rematched: !!isRematch
+    };
+  }
+
   function buildEngSpellQuestions(count, unit) {
     const uFilter = unit && unit > 0 ? [unit] : null;
     // 优先选 3-7 个字母的词，降低三年级女孩挫败感，且跨单元防重轮抽
@@ -583,17 +659,7 @@ window.AppGames = (function () {
       unit ? `eng_spell_u${unit}` : "eng_spell",
       w => /^[a-z]{3,7}$/i.test(w.word)
     );
-    return targets.map(w => {
-      const letters = w.word.toLowerCase().split("");
-      const tiles = shuffle(letters.map((ch, idx) => ({ id: idx, ch })));
-      return {
-        type: "eng_spell",
-        wordObj: w,
-        letters,
-        tiles,
-        picked: [] // array of tile ids
-      };
-    });
+    return targets.map(w => makeSpellQuestionObj(w, false));
   }
 
   function buildEngPhonicsQuestions(count, unit) {
@@ -966,53 +1032,79 @@ window.AppGames = (function () {
       }
     } else if (q.type === "eng_phonics") {
       const posTip = q.pos === "last" ? "听一听尾音（最后一个字母）发什么音？" : "听一听首音（开头第 1 个字母）发什么音？";
+      const isSolved = !!q.solved;
+      const isLastQ = g.index >= g.questions.length - 1;
       bodyHtml = `
-        <span class="q-tag" style="background:var(--wash-green);color:var(--trad-green);">🔤 Unit ${q.unit} · 自然拼读 ${escHtml(q.sound)}</span>
+        <span class="q-tag" style="background:var(--wash-green);color:var(--trad-green);">${isSolved ? `✓ 答对啦 · 自然拼读 ${escHtml(q.sound)}` : `🔤 Unit ${q.unit} · 自然拼读 ${escHtml(q.sound)}`}</span>
         <div style="font-size:46px;line-height:1.15;margin:4px 0;">${q.emoji}</div>
         <div style="font-size:15px;font-weight:800;margin-bottom:6px;">${escHtml(q.meaning)}</div>
-        <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">${posTip}</div>
-        <div class="audio-row">
-          <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="0">🔊 听两个例词</button>
-          <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="1">🐢 慢速听音</button>
-        </div>
-        <div class="options-grid">
-          ${q.options.map(o => `<button class="option-btn" style="font-size:26px;font-family:var(--font-title);" data-action="ans-eng-phonics" data-val="${escHtml(o)}">${escHtml(o.toUpperCase() + o)}</button>`).join("")}
-        </div>
+        ${isSolved ? `
+          <div class="eng-memory-card" role="region" aria-label="自然拼读记忆卡">
+            <div class="eng-phonics-answer-badge">${escHtml(q.letter)} <span>${escHtml(q.sound)}</span></div>
+            <div class="eng-phonics-words">${escHtml(q.word)} · ${escHtml(q.word2)}</div>
+            <div class="vd-tip" style="border-top:none;padding-top:2px;">🎵 拼读歌谣：${escHtml(q.chant)}</div>
+          </div>
+          <div class="vocab-dict-actions">
+            <button class="btn btn-soft" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="0">🔊 再听例词</button>
+            <button class="btn btn-primary foil-shimmer" data-action="stage-next">${isLastQ ? "完成本关 →" : "下一题 →"}</button>
+          </div>
+        ` : `
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:8px;">${posTip}</div>
+          <div class="audio-row">
+            <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="0">🔊 听两个例词</button>
+            <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="1">🐢 慢速听音</button>
+          </div>
+          <div class="options-grid ${lockCls}">
+            ${q.options.map(o => `<button class="option-btn" style="font-size:26px;font-family:var(--font-title);" data-action="ans-eng-phonics" data-val="${escHtml(o)}">${escHtml(o.toUpperCase() + o)}</button>`).join("")}
+          </div>
+        `}
       `;
     } else if (q.type === "eng_listen_pic") {
       const w = q.wordObj;
-      bodyHtml = `
-        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">🔊 听声音，点出正确的图片 (${escHtml(w.unitName)})</span>
-        <div class="audio-row">
-          <button class="btn btn-mint" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 听单词</button>
-          <button class="btn btn-soft" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🐢 慢速读</button>
-        </div>
-        <div style="font-size:13px;color:var(--text-muted);">提示音标：${escHtml(w.phonetic)}</div>
-        <div class="options-grid">
-          ${q.options.map(o => `
-            <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
-              <span class="opt-emoji">${o.emoji}</span>
-              <span class="opt-sub">${escHtml(o.meaning)}</span>
-            </button>`).join("")}
-        </div>
-      `;
+      const isSolved = !!q.solved;
+      const isLastQ = g.index >= g.questions.length - 1;
+      if (isSolved) {
+        bodyHtml = renderEngMemoryCard(w, q, isLastQ, "听音认图");
+      } else {
+        bodyHtml = `
+          <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">🔊 听声音，点出正确的图片 (${escHtml(w.unitName)}) ${rematchBadge}</span>
+          <div class="audio-row">
+            <button class="btn btn-mint" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 听单词</button>
+            <button class="btn btn-soft" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🐢 慢速读</button>
+          </div>
+          <div style="font-size:13px;color:var(--text-muted);">提示音标：${escHtml(w.phonetic)}</div>
+          <div class="options-grid ${lockCls}">
+            ${q.options.map(o => `
+              <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
+                <span class="opt-emoji">${o.emoji}</span>
+                <span class="opt-sub">${escHtml(o.meaning)}</span>
+              </button>`).join("")}
+          </div>
+        `;
+      }
     } else if (q.type === "eng_pic_word") {
       const w = q.wordObj;
-      bodyHtml = `
-        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">👀 看图选英语单词 (${escHtml(w.unitName)})</span>
-        <div style="font-size:56px;line-height:1.2;margin:6px 0;">${w.emoji}</div>
-        <div style="font-size:17px;font-weight:800;margin-bottom:8px;">${escHtml(w.meaning)}</div>
-        <div class="audio-row">
-          <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🔊 听一下读音提示</button>
-        </div>
-        <div class="options-grid">
-          ${q.options.map(o => `
-            <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
-              <span>${escHtml(o.word)}</span>
-              <span class="opt-sub">${escHtml(o.phonetic)}</span>
-            </button>`).join("")}
-        </div>
-      `;
+      const isSolved = !!q.solved;
+      const isLastQ = g.index >= g.questions.length - 1;
+      if (isSolved) {
+        bodyHtml = renderEngMemoryCard(w, q, isLastQ, "看图选词");
+      } else {
+        bodyHtml = `
+          <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">👀 看图选英语单词 (${escHtml(w.unitName)}) ${rematchBadge}</span>
+          <div style="font-size:56px;line-height:1.2;margin:6px 0;">${w.emoji}</div>
+          <div style="font-size:17px;font-weight:800;margin-bottom:8px;">${escHtml(w.meaning)}</div>
+          <div class="audio-row">
+            <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🔊 听一下读音提示</button>
+          </div>
+          <div class="options-grid ${lockCls}">
+            ${q.options.map(o => `
+              <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
+                <span>${escHtml(o.word)}</span>
+                <span class="opt-sub">${escHtml(o.phonetic)}</span>
+              </button>`).join("")}
+          </div>
+        `;
+      }
     } else if (q.type === "eng_dialogue") {
       bodyHtml = `
         <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">💬 Unit ${q.unit} 课本情景对话</span>
@@ -1028,26 +1120,44 @@ window.AppGames = (function () {
       `;
     } else if (q.type === "eng_spell") {
       const w = q.wordObj;
-      const slots = q.letters.map((_, idx) => {
-        const tileId = q.picked[idx];
-        const tile = tileId !== undefined ? q.tiles.find(t => t.id === tileId) : null;
-        return `<div class="letter-slot ${tile ? "filled" : ""}" data-action="unpick-letter" data-idx="${idx}">${tile ? escHtml(tile.ch) : ""}</div>`;
-      }).join("");
-      const pool = q.tiles.map(t => {
-        const used = q.picked.includes(t.id);
-        return `<button class="letter-tile ${used ? "used" : ""}" data-action="pick-letter" data-tid="${t.id}">${escHtml(t.ch)}</button>`;
-      }).join("");
-      bodyHtml = `
-        <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">🧩 字母积木拼词 (${escHtml(w.unitName)})</span>
-        <div style="font-size:48px;line-height:1.15;margin:4px 0;">${w.emoji}</div>
-        <div style="font-size:18px;font-weight:800;">${escHtml(w.meaning)} <span style="font-size:13px;color:var(--text-muted);">${escHtml(w.phonetic)}</span></div>
-        <div class="audio-row">
-          <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 听发音</button>
-          <button class="btn btn-soft btn-sm" data-action="spell-hint">💡 偷看第1个字母</button>
-        </div>
-        <div class="letter-slots">${slots}</div>
-        <div class="letter-pool">${pool}</div>
-      `;
+      const isSolved = !!q.solved;
+      const isLastQ = g.index >= g.questions.length - 1;
+      if (isSolved) {
+        bodyHtml = renderEngMemoryCard(w, q, isLastQ, "拼词成功");
+      } else {
+        const curPos = q.picked.length;
+        const syls = getWordSyllables(w.word);
+        const slots = q.letters.map((ch, idx) => {
+          const tileId = q.picked[idx];
+          const tile = tileId !== undefined ? q.tiles.find(t => t.id === tileId) : null;
+          const isCursor = idx === curPos;
+          const ghost = !tile && q.scaffActive ? `<span class="slot-ghost">${escHtml(ch)}</span>` : "";
+          return `<div class="letter-slot ${tile ? "filled" : ""} ${isCursor ? "is-cursor" : ""} ${q.scaffActive && isCursor ? "is-scaff-target" : ""}">${tile ? escHtml(tile.ch) : ghost}</div>`;
+        }).join("");
+        const pool = q.tiles.map(t => {
+          const used = q.picked.includes(t.id);
+          return `<button class="letter-tile ${used ? "used" : ""}" data-action="pick-letter" data-tid="${t.id}" ${used ? "disabled" : ""}>${escHtml(t.ch)}</button>`;
+        }).join("");
+        bodyHtml = `
+          <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">🧩 字母积木拼词 (${escHtml(w.unitName)}) ${rematchBadge}</span>
+          <div style="font-size:44px;line-height:1.12;margin:4px 0;">${w.emoji}</div>
+          <div style="font-size:18px;font-weight:800;">${escHtml(w.meaning)} <span style="font-size:13px;color:var(--text-muted);">${escHtml(w.phonetic)}</span></div>
+          <div class="audio-row">
+            <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 听发音</button>
+            <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🐢 慢读</button>
+            <button class="btn btn-soft btn-sm" data-action="spell-hint">💡 提示这一格</button>
+          </div>
+          ${q.scaffActive ? `
+            <div class="spell-scaffold-banner">
+              <strong>自然拼读跟着点：</strong><span>${syls.map(s => `<mark>${escHtml(s)}</mark>`).join(" · ")}</span>（请按上面灰影亲手点完记住它！）
+            </div>
+          ` : `
+            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">按顺序填亮框里的第 ${curPos + 1} 个字母（注意：下面藏了 2 块捣蛋干扰字母哦！）</div>
+          `}
+          <div class="letter-slots">${slots}</div>
+          <div class="letter-pool">${pool}</div>
+        `;
+      }
     } else if (q.type === "cn_vocab") {
       const isSolved = !!q.solved;
       const chars = q.word.split("").map((ch, idx) => {
@@ -1156,11 +1266,23 @@ window.AppGames = (function () {
 
     bindStageEvents(overlay);
 
-    // 英语听音题自动朗读一次
-    if ((q.type === "eng_listen_pic" || q.type === "eng_spell") && !g.hintText) {
-      setTimeout(() => window.AppSound.speakEnglish(q.wordObj.word, false), 220);
-    } else if (q.type === "eng_phonics" && !g.hintText) {
-      setTimeout(() => window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, true), 240);
+    // 英语听音题仅在首次亮相时自动朗读一次（绝不打断逐字母落位音或答对后的逐字母亮灯拼读）
+    if (!q._autoSpoken && !q.solved && !g.hintText) {
+      if (q.type === "eng_listen_pic" || q.type === "eng_spell") {
+        q._autoSpoken = true;
+        setTimeout(() => {
+          if (activeGame && activeGame.questions[activeGame.index] === q && !q.solved) {
+            window.AppSound.speakEnglish(q.wordObj.word, false);
+          }
+        }, 220);
+      } else if (q.type === "eng_phonics") {
+        q._autoSpoken = true;
+        setTimeout(() => {
+          if (activeGame && activeGame.questions[activeGame.index] === q && !q.solved) {
+            window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, true);
+          }
+        }, 240);
+      }
     }
   }
 
@@ -1210,12 +1332,86 @@ window.AppGames = (function () {
     });
   }
 
+  // ---- 英语答对定格：宣纸拼读记忆卡（音节色块 + 逐字母亮灯拼读 + 课本例句 + 手动下一题） ----
+  function renderEngMemoryCard(w, q, isLastQ, tagPrefix) {
+    const syls = getWordSyllables(w.word);
+    let globalIdx = 0;
+    const sylHtml = syls.map((chunk, cIdx) => {
+      const tiles = chunk.split("").map(ch => {
+        const idx = globalIdx++;
+        return `<button type="button" class="eng-spell-tile tone-s${cIdx % 3}" data-action="speak-letter" data-ch="${escHtml(ch)}" data-sidx="${idx}">${escHtml(ch)}</button>`;
+      }).join("");
+      return `<span class="eng-syl-group">${tiles}</span>`;
+    }).join(`<span class="eng-syl-dot" aria-hidden="true">·</span>`);
+
+    const rematchNote = q.usedScaffold && !q._isRematch
+      ? `<div class="eng-rematch-note">✨ 刚才跟着音节示范学会了它，待会儿本关末尾我会再考你 1 次独立默写哦！</div>`
+      : "";
+
+    return `
+      <div class="q-top-flex">
+        <span class="q-tag" style="background:var(--wash-green);color:var(--trad-green);">✓ ${escHtml(tagPrefix)} · ${escHtml(w.unitName)}</span>
+        <button class="btn-voice-chip" data-action="speak" data-text="${escHtml(w.word)}" data-slow="0">🔊 整词</button>
+      </div>
+      <div class="eng-mem-hero">
+        <span class="eng-mem-emoji">${w.emoji}</span>
+        <div class="eng-mem-meaning-box">
+          <div class="eng-mem-meaning">${escHtml(w.meaning)}</div>
+          <div class="eng-mem-phonetic">${escHtml(w.phonetic)} · <span>${syls.map(escHtml).join(" · ")}</span></div>
+        </div>
+      </div>
+      <div class="eng-spell-strip" id="eng-spell-strip" aria-label="逐字母拼读区">${sylHtml}</div>
+      <div class="eng-spell-caption" id="eng-spell-caption">正在逐字母拼读并连读整词（点任意字母也能单独听音）</div>
+      <div class="eng-memory-card" role="region" aria-label="课本例句卡片">
+        <div class="eng-ex-row" data-action="speak" data-text="${escHtml(w.example)}" data-slow="0" role="button" tabindex="0">
+          <div class="eng-ex-texts">
+            <div class="eng-ex-en">${escHtml(w.example)}</div>
+            <div class="eng-ex-cn">${escHtml(w.exampleCn || "")}</div>
+          </div>
+          <span class="eng-ex-play">🔊 听例句</span>
+        </div>
+        ${rematchNote}
+      </div>
+      <div class="vocab-dict-actions">
+        <button class="btn btn-soft" data-action="replay-eng-spell" data-word="${escHtml(w.word)}">🔊 再听拼读</button>
+        <button class="btn btn-primary foil-shimmer" data-action="stage-next">${isLastQ ? "完成本关 →" : "下一题 →"}</button>
+      </div>
+    `;
+  }
+
+  // 触发逐字母亮灯拼读 → 整词连读（纯 DOM class 切换，60fps 零整页重绘）
+  function triggerEngSpellSpotlight(word) {
+    if (!window.AppSound || !window.AppSound.speakEnglishSpell) return;
+    window.AppSound.speakEnglishSpell(
+      word,
+      (stepIdx) => {
+        const strip = document.getElementById("eng-spell-strip");
+        const cap = document.getElementById("eng-spell-caption");
+        if (!strip) return;
+        const tiles = strip.querySelectorAll(".eng-spell-tile");
+        tiles.forEach(t => t.classList.remove("is-speaking"));
+        strip.classList.remove("is-whole-speaking");
+        if (stepIdx >= 0 && stepIdx < tiles.length) {
+          tiles[stepIdx].classList.add("is-speaking");
+          if (cap) cap.textContent = `拼读第 ${stepIdx + 1}/${tiles.length} 个字母：${tiles[stepIdx].textContent.toUpperCase()}`;
+        } else if (stepIdx === -1) {
+          strip.classList.add("is-whole-speaking");
+          if (cap) cap.textContent = `整词连读：${word} 🔊`;
+        } else if (stepIdx === -2) {
+          if (cap) cap.textContent = `跟读完成啦！点「🔊 再听拼读」可重听，记牢后点「下一题」`;
+        }
+      }
+    );
+  }
+
   function stepToNextQuestion() {
     if (!activeGame) return;
+    window.AppSound.stopSpeech();
     activeGame.index += 1;
     activeGame.hadWrongOnCurrent = false;
     activeGame.wrongTriesOnCurrent = 0;
     activeGame.rapidStreak = 0;
+    activeGame.pausedUntil = 0;
     activeGame.questionStartAt = Date.now();
     activeGame.hintText = "";
     activeGame.hintGood = false;
@@ -1250,12 +1446,34 @@ window.AppGames = (function () {
       return;
     }
 
+    if (action === "speak-letter") {
+      window.AppSound.speakEnglishLetter(btn.getAttribute("data-ch"));
+      return;
+    }
+
+    if (action === "replay-eng-spell") {
+      triggerEngSpellSpotlight(btn.getAttribute("data-word"));
+      return;
+    }
+
+    if (action === "stage-next" || action === "cn-vocab-next") {
+      window.AppSound.stopSpeech();
+      window.AppSound.playClick();
+      stepToNextQuestion();
+      return;
+    }
+
     if (Date.now() < (g.pausedUntil || 0)) return;
 
     if (action === "spell-hint") {
+      if (q.solved) return;
       window.AppSound.playClick();
-      const firstCh = q.letters[0];
-      g.hintText = `💡 小提示：这个单词第 1 个字母是「${firstCh}」，完整共 ${q.letters.length} 个字母哦！`;
+      const curPos = q.picked.length;
+      const expectedCh = q.letters[curPos] || q.letters[0];
+      q.usedScaffold = true;
+      q.scaffActive = true;
+      window.AppSound.speakEnglishLetter(expectedCh);
+      g.hintText = `💡 第 ${curPos + 1} 个字母是「${expectedCh}」，已为你点亮音节灰影，跟着亲手点完它吧！`;
       g.hintGood = false;
       renderStage();
       return;
@@ -1442,17 +1660,22 @@ window.AppGames = (function () {
       return;
     }
 
-    // 5c. 英语 26 字母自然拼读
+    // 5c. 英语 26 字母自然拼读（答对定格拼读歌谣卡 + 手动下一题）
     if (action === "ans-eng-phonics") {
+      if (q.solved) return;
       const val = btn.getAttribute("data-val");
       if (val === q.target) {
+        q.solved = true;
         window.AppSound.playCorrect();
-        window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, false);
         if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        g.hintText = `🎵 拼读歌谣：${q.chant}`;
+        g.hintText = "";
         g.hintGood = true;
         renderStage();
-        advanceNext();
+        setTimeout(() => {
+          if (activeGame && activeGame.questions[activeGame.index] === q) {
+            window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, false);
+          }
+        }, 200);
       } else {
         window.AppSound.playWrong();
         g.hadWrongOnCurrent = true;
@@ -1464,22 +1687,27 @@ window.AppGames = (function () {
       return;
     }
 
-    // 6. 英语听音选图 / 看图选词
+    // 6. 英语听音选图 / 看图选词（选错 1.5s 防瞎点锁 + 选对定格逐字母亮灯拼读卡 + 手动下一题）
     if (action === "ans-eng-pic") {
+      if (q.solved) return;
       const id = btn.getAttribute("data-id");
       const w = q.wordObj;
       if (id === w.id) {
+        q.solved = true;
         window.AppSound.playCorrect();
-        window.AppSound.speakEnglish(w.word, false);
         if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
         window.AppStore.recordEngAttempt(w.id, !g.hadWrongOnCurrent);
         if (window.LearningEngine) {
           window.LearningEngine.reviewNode(`eng:${w.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "english", label: `${w.word}(${w.meaning})`, unit: w.unit, mode: "eng_listen" });
         }
-        g.hintText = `🌟 ${w.word} = ${w.meaning}！例句：${w.example}`;
+        g.hintText = "";
         g.hintGood = true;
         renderStage();
-        advanceNext();
+        setTimeout(() => {
+          if (activeGame && activeGame.questions[activeGame.index] === q) {
+            triggerEngSpellSpotlight(w.word);
+          }
+        }, 240);
       } else {
         window.AppSound.playWrong();
         window.AppStore.recordEngAttempt(w.id, false);
@@ -1487,7 +1715,15 @@ window.AppGames = (function () {
           window.LearningEngine.reviewNode(`eng:${w.id}`, 1, { subject: "english", label: `${w.word}(${w.meaning})`, unit: w.unit, mode: "eng_listen" });
         }
         window.AppSound.speakEnglish(w.word, true);
-        handleWrongWithGuard(q, `再听一次慢速读音，找「${w.meaning}」(${w.word})！`, 14);
+        // 柔和 1.5 秒防连续狂点锁，强迫耳朵听完这遍慢速读音
+        g.pausedUntil = Date.now() + 1500;
+        clearTimeout(gamePauseTimer);
+        gamePauseTimer = setTimeout(() => {
+          if (!activeGame) return;
+          activeGame.pausedUntil = 0;
+          renderStage();
+        }, 1550);
+        handleWrongWithGuard(q, `先别急着乱点，听完这遍慢速读音，找「${w.meaning}」(${w.word})！`, 14);
       }
       return;
     }
@@ -1513,58 +1749,87 @@ window.AppGames = (function () {
       return;
     }
 
-    // 8. 英语字母积木拼词
+    // 8. 英语字母积木拼词（2 枚干扰字母 + 逐位亮格校验 + 连错2次自然拼读熔断示范 + 末尾无提示回马枪 + 答对逐字母亮灯拼读卡）
     if (action === "pick-letter") {
+      if (q.solved) return;
       const tid = Number(btn.getAttribute("data-tid"));
       if (q.picked.includes(tid)) return;
-      window.AppSound.playClick();
-      q.picked.push(tid);
-      if (q.picked.length === q.letters.length) {
-        const built = q.picked.map(id => q.tiles.find(t => t.id === id).ch).join("");
-        if (built === q.wordObj.word.toLowerCase()) {
+      const tile = q.tiles.find(t => t.id === tid);
+      if (!tile) return;
+
+      const curPos = q.picked.length;
+      const expectedCh = q.letters[curPos];
+
+      if (tile.ch === expectedCh) {
+        q.picked.push(tid);
+        q.slotWrongCount = 0;
+        if (q.picked.length === q.letters.length) {
+          // 完整拼完：定格进入逐字母亮灯拼读记忆卡！
+          q.solved = true;
           window.AppSound.playCorrect();
-          window.AppSound.speakEnglish(q.wordObj.word, false);
-          if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-          window.AppStore.recordEngAttempt(q.wordObj.id, !g.hadWrongOnCurrent);
+          const cleanPass = !g.hadWrongOnCurrent && !q.usedScaffold;
+          if (cleanPass) g.firstTryCorrect += 1;
+          window.AppStore.recordEngAttempt(q.wordObj.id, cleanPass);
           if (window.LearningEngine) {
-            window.LearningEngine.reviewNode(`eng:${q.wordObj.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "english", label: `${q.wordObj.word}(${q.wordObj.meaning})`, unit: q.wordObj.unit, mode: "eng_spell" });
+            window.LearningEngine.reviewNode(`eng:${q.wordObj.id}`, cleanPass ? 3 : 2, {
+              subject: "english",
+              label: `${q.wordObj.word}(${q.wordObj.meaning})`,
+              unit: q.wordObj.unit,
+              mode: "eng_spell"
+            });
           }
-          g.hintText = `🎉 拼对啦！${q.wordObj.word} (${q.wordObj.meaning})！`;
+          // 只要靠脚手架/熔断示范才拼对，就在本关末尾追加 1 次无提示回马枪验证（ALEKS Learned → Mastered）
+          if (q.usedScaffold && !q._rematched && g.rematchAdded < 2 && g.questions.length < 8) {
+            q._rematched = true;
+            g.rematchAdded += 1;
+            g.questions.push(makeSpellQuestionObj(q.wordObj, true));
+          }
+          g.hintText = "";
           g.hintGood = true;
           renderStage();
-          advanceNext();
+          setTimeout(() => {
+            if (activeGame && activeGame.questions[activeGame.index] === q) {
+              triggerEngSpellSpotlight(q.wordObj.word);
+            }
+          }, 260);
         } else {
-          window.AppSound.playWrong();
-          g.hadWrongOnCurrent = true;
-          window.AppStore.recordEngAttempt(q.wordObj.id, false);
-          g.hintText = `💡 拼成了 "${built}"，差一点点！点上面的字母可以退回，提示：开头是 "${q.letters.slice(0, 2).join("")}..."`;
-          g.hintGood = false;
+          window.AppSound.speakEnglishLetter(tile.ch);
+          g.hintText = "";
           renderStage();
         }
       } else {
-        renderStage();
-      }
-      return;
-    }
-
-    if (action === "unpick-letter") {
-      const idx = Number(btn.getAttribute("data-idx"));
-      if (idx < q.picked.length) {
-        window.AppSound.playClick();
-        q.picked.splice(idx, 1);
+        // 逐位实时拦截错误字母（绝不让孩子乱点凑齐 5 个）
+        window.AppSound.playWrong();
+        g.hadWrongOnCurrent = true;
+        q.slotWrongCount = (q.slotWrongCount || 0) + 1;
+        window.AppStore.recordEngAttempt(q.wordObj.id, false);
+        if (window.LearningEngine) {
+          window.LearningEngine.reviewNode(`eng:${q.wordObj.id}`, 1, {
+            subject: "english",
+            label: `${q.wordObj.word}(${q.wordObj.meaning})`,
+            unit: q.wordObj.unit,
+            mode: "eng_spell"
+          });
+        }
+        if (q.slotWrongCount >= 2) {
+          // 同一格连错 2 次 → 乱点熔断，切换为自然拼读示范跟拼模式 + 安排回马枪
+          q.scaffActive = true;
+          q.usedScaffold = true;
+          window.AppSound.speakEnglish(q.wordObj.word, true);
+          g.hintText = `✨ 别乱点啦，先记住它！看亮框里的淡灰提示「${expectedCh}」，跟着音节影子亲手点完，过两题我们再来独立挑战！`;
+        } else {
+          window.AppSound.speakEnglish(q.wordObj.word, true);
+          g.hintText = tile.isDecoy
+            ? `💡 「${tile.ch}」是混进来的捣蛋干扰字母哦！再听一遍慢速发音，想想第 ${curPos + 1} 个字母是什么？`
+            : `💡 第 ${curPos + 1} 个字母不是「${tile.ch}」哦，先仔细听一遍慢速读音再选！`;
+        }
+        g.hintGood = false;
         renderStage();
       }
       return;
     }
 
     // 9. 语文看拼音选字（答对填回完整汉字 + 自动真人读音 + 词语小词典卡 + 手动点下一题）
-    if (action === "cn-vocab-next") {
-      window.AppSound.stopSpeech();
-      window.AppSound.playClick();
-      stepToNextQuestion();
-      return;
-    }
-
     if (action === "ans-cn-vocab") {
       if (q.solved) return;
       const val = btn.getAttribute("data-val");

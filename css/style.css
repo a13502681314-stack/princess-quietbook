@@ -3702,6 +3702,253 @@ html, body {
   border-color: var(--line);
 }
 
+/* =========================================================
+ * 英语防乱点逐位拼词 + 音节色块逐字母亮灯拼读记忆卡
+ * ========================================================= */
+.letter-slot.is-cursor {
+  border: 2px solid var(--trad-blue);
+  background: var(--wash-blue);
+  box-shadow: 0 0 0 3px rgba(64, 114, 148, 0.14);
+}
+
+.letter-slot.is-scaff-target {
+  border-color: var(--trad-gold);
+  background: var(--wash-yellow);
+}
+
+.slot-ghost {
+  color: var(--muted);
+  opacity: 0.48;
+  font-weight: 800;
+}
+
+.spell-scaffold-banner {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--wash-yellow);
+  border: 1px solid var(--trad-gold);
+  text-align: left;
+}
+
+.spell-scaffold-banner mark {
+  background: var(--panel);
+  color: var(--trad-blue);
+  padding: 1px 6px;
+  font-weight: 900;
+  border: 1px solid var(--line);
+}
+
+.eng-mem-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+.eng-mem-emoji {
+  font-size: 46px;
+  line-height: 1;
+}
+
+.eng-mem-meaning-box {
+  text-align: left;
+}
+
+.eng-mem-meaning {
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.eng-mem-phonetic {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.eng-mem-phonetic span {
+  color: var(--trad-blue);
+  font-weight: 900;
+}
+
+.eng-spell-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 8px;
+  background: var(--panel);
+  border: 1.5px solid var(--ink);
+  transition: background 200ms ease, box-shadow 200ms ease;
+}
+
+.eng-spell-strip.is-whole-speaking {
+  background: var(--wash-yellow);
+  box-shadow: 0 0 0 3px rgba(212, 168, 75, 0.28);
+}
+
+.eng-syl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.eng-syl-dot {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--muted);
+  margin: 0 2px;
+}
+
+.eng-spell-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 44px;
+  padding: 0 6px;
+  font-family: var(--font-title);
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--warm-paper);
+  border: 1.5px solid var(--line);
+  cursor: pointer;
+  transition: transform 150ms var(--ease-out-quint), background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.eng-spell-tile.tone-s0 { background: var(--wash-blue); border-color: var(--trad-blue); }
+.eng-spell-tile.tone-s1 { background: var(--wash-green); border-color: var(--trad-green); }
+.eng-spell-tile.tone-s2 { background: var(--wash-red); border-color: var(--trad-red); }
+
+.eng-spell-tile.is-speaking {
+  transform: translateY(-5px) scale(1.14);
+  background: var(--ink);
+  color: #F8DF72;
+  border-color: var(--trad-gold);
+  box-shadow: 0 5px 0 var(--trad-gold);
+  z-index: 2;
+}
+
+.eng-spell-caption {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 6px;
+  min-height: 18px;
+}
+
+.eng-memory-card {
+  margin-top: 10px;
+  padding: 12px 13px;
+  background: var(--warm-paper);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(36, 30, 28, 0.12);
+  text-align: left;
+}
+
+.eng-ex-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.eng-ex-texts {
+  min-width: 0;
+  flex: 1;
+}
+
+.eng-ex-en {
+  font-size: 15.5px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.eng-ex-cn {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.eng-ex-play {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--trad-green);
+  background: var(--wash-green);
+  border: 1px solid var(--trad-green);
+}
+
+.eng-rematch-note {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--trad-red);
+  line-height: 1.45;
+}
+
+.eng-phonics-answer-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--font-title);
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--trad-green);
+  margin-bottom: 4px;
+}
+
+.eng-phonics-answer-badge span {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.eng-phonics-words {
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+/* 20 分钟护眼远眺柔和提示卡 */
+.eyecare-bar-track {
+  height: 10px;
+  background: var(--panel-soft);
+  border: 1px solid var(--line);
+  margin: 12px 0;
+}
+
+.eyecare-bar-fill {
+  height: 100%;
+  background: var(--trad-green);
+  transition: width 900ms linear;
+}
+
+:root[data-theme="dark"] .eng-memory-card,
+:root[data-theme="dark"] .eng-spell-strip {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .eng-spell-tile.is-speaking {
+  background: #F8DF72;
+  color: #1A1614;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

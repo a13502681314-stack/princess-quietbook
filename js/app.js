@@ -1113,5 +1113,60 @@ window.AppUI = (function () {
     };
     renderCurrentView();
     startCountdownLoop();
+    startEyeCareGuard();
   });
+
+  // ---- 3–4 年级 20 分钟护眼远眺软提醒（不丢失任何答题进度） ----
+  function startEyeCareGuard() {
+    let activeSec = 0;
+    let lastInteractAt = Date.now();
+    let eyeModalOpen = false;
+    const LIMIT_SEC = 20 * 60;
+
+    const touch = () => { lastInteractAt = Date.now(); };
+    ["click", "touchstart", "keydown"].forEach(ev => {
+      document.addEventListener(ev, touch, { passive: true, capture: true });
+    });
+
+    function openEyeCareModal() {
+      if (eyeModalOpen) return;
+      eyeModalOpen = true;
+      let left = 20;
+      const st = window.AppStore ? window.AppStore.getState() : { childName: "小公主" };
+      window.AppUI.openModal(`
+        <div style="text-align:center;">
+          <div style="font-size:40px;line-height:1.1;margin-bottom:6px;">🌿</div>
+          <div style="font-family:var(--font-title);font-size:19px;font-weight:900;color:var(--ink);margin-bottom:4px;">${escHtml(st.childName)}，先远眺护眼 20 秒吧</div>
+          <div style="font-size:13.5px;color:var(--muted);line-height:1.55;">你已经连续专心学习满 <strong>20 分钟</strong> 啦！抬头看看窗外远处或绿植，让小眼睛放松一下，当前题目进度不会丢失哦。</div>
+          <div class="eyecare-bar-track"><div class="eyecare-bar-fill" id="eyecare-fill" style="width:0%;"></div></div>
+          <div id="eyecare-cd" style="font-size:13px;font-weight:800;color:var(--trad-green);margin-bottom:12px;">建议远眺倒计时：20 秒</div>
+          <button class="btn btn-primary btn-block" id="eyecare-done">眼睛休息好了，继续学习 →</button>
+        </div>
+      `, (modalEl) => {
+        const fill = modalEl.querySelector("#eyecare-fill");
+        const cdEl = modalEl.querySelector("#eyecare-cd");
+        const timer = setInterval(() => {
+          left = Math.max(0, left - 1);
+          if (fill) fill.style.width = `${Math.round(((20 - left) / 20) * 100)}%`;
+          if (cdEl) cdEl.textContent = left > 0 ? `建议远眺倒计时：${left} 秒` : "太棒啦！小眼睛充满电，可以继续啦 ✨";
+          if (left <= 0) clearInterval(timer);
+        }, 1000);
+        modalEl.querySelector("#eyecare-done").onclick = () => {
+          clearInterval(timer);
+          eyeModalOpen = false;
+          activeSec = 0;
+          window.AppUI.closeModal();
+        };
+      });
+    }
+
+    setInterval(() => {
+      if (document.visibilityState !== "visible" || eyeModalOpen) return;
+      if (Date.now() - lastInteractAt > 120000) return; // 超过 2 分钟无交互视为已离开暂停计时
+      activeSec += 15;
+      if (activeSec >= LIMIT_SEC) {
+        openEyeCareModal();
+      }
+    }, 15000);
+  }
 })();
