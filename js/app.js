@@ -44,11 +44,11 @@ window.AppUI = (function () {
 })();
 
 (function () {
-  let currentTab = "home"; // home | book | vouchers | parent
-  let activeLab = "math";  // math | english | chinese
+  let currentTab = "home"; // home | practice | rewards | parent
+  let activeLab = "english";  // english | math | chinese | writing
+  let rewardSubTab = "book";  // book | vouchers
   let labUnit = { math: 0, english: 0, chinese: 0 }; // 0 = 全册综合，1..8 = 指定同步单元
   let parentUnlocked = false;
-  let countdownTimer = null;
 
   const SVG_MOON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 7 9 9 0 1 1-9-7Z"/></svg>`;
   const SVG_SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
@@ -165,38 +165,16 @@ window.AppUI = (function () {
     }
   }
 
-  function startCountdownLoop() {
-    if (countdownTimer) clearInterval(countdownTimer);
-    countdownTimer = setInterval(() => {
-      document.querySelectorAll("[data-countdown]").forEach(el => {
-        const ts = Number(el.getAttribute("data-countdown"));
-        el.textContent = window.AppVouchers.formatCountdown(ts);
-      });
-    }, 1000);
-  }
-
   function renderHeaderAndAlert() {
     const st = window.AppStore.getState();
     const pending = window.AppStore.getPendingVouchers();
+    // 取消顶部待兑现黄条与倒计时提醒，兑换券安静存放在「我的奖励 → 兑换券」随时核销
     const alertHost = document.getElementById("pending-alert-host");
-    if (pending.length > 0) {
-      const first = pending[0];
-      alertHost.innerHTML = `
-        <div class="pending-alert-bar" id="top-pending-banner">
-          <div class="alert-left">
-            <div>爸爸待兑现 (${pending.length}) · ${escHtml(first.title)}</div>
-            <div style="font-size:11.5px;font-weight:700;opacity:0.82;" data-countdown="${first.expireAt}">${window.AppVouchers.formatCountdown(first.expireAt)}</div>
-          </div>
-          <span class="alert-cta">去核销</span>
-        </div>
-      `;
-      alertHost.querySelector("#top-pending-banner").onclick = () => switchTab("vouchers");
-    } else {
-      alertHost.innerHTML = "";
-    }
+    if (alertHost) alertHost.innerHTML = "";
 
+    const quota = window.AppStore.getDailyStarQuota ? window.AppStore.getDailyStarQuota() : { earned: 0, cap: 18 };
     document.getElementById("hdr-title").textContent = `${st.childName}的安静书`;
-    document.getElementById("hdr-meta").textContent = `第 ${pad2(window.AppStore.getDayNumber())} 天 · 打卡 ${st.streakDays} 天`;
+    document.getElementById("hdr-meta").textContent = `第 ${pad2(window.AppStore.getDayNumber())} 天 · 今日 ${quota.earned}/${quota.cap} ★`;
     document.getElementById("hdr-stars").textContent = st.stars;
     document.getElementById("btn-sound-toggle").innerHTML = st.soundOn ? SVG_VOL_ON : SVG_VOL_OFF;
     syncThemeButton();
@@ -218,11 +196,12 @@ window.AppUI = (function () {
     });
   }
 
+  // ---- Tab 1：悟空式极简「今日闯关」主页（一眼只看 1 个主按钮 + 6 关路线图，彻底告别臃肿） ----
   function renderHome(container) {
     const st = window.AppStore.getState();
     const log = window.AppStore.getTodayLog();
+    const quota = window.AppStore.getDailyStarQuota ? window.AppStore.getDailyStarQuota() : { earned: 0, cap: 18 };
     const doneCount = Math.min(2, log.math) + Math.min(2, log.english) + Math.min(2, log.chinese);
-    const pct = Math.round((doneCount / 6) * 100);
     const allDone = doneCount >= 6;
 
     const activeQuests = getDailyQuests();
@@ -237,84 +216,7 @@ window.AppUI = (function () {
       return Object.assign({}, q, { state });
     });
 
-    const mulKeys = Object.keys(st.mulMatrix);
-    const mulGreen = mulKeys.filter(k => st.mulMatrix[k].status === "green").length;
-    const mulRed = mulKeys.filter(k => st.mulMatrix[k].status === "red").length;
-    const engGreen = Object.keys(st.engMastery).filter(k => st.engMastery[k].status === "green").length;
-
-    const essays = st.essays || [];
-    const curUnit = labUnit[activeLab] || 0;
     const fsrsDue = window.LearningEngine ? window.LearningEngine.getDueNodes() : [];
-    const atlas = window.LearningEngine ? window.LearningEngine.getKnowledgeAtlas() : null;
-
-    const labMeta = {
-      math: {
-        stat: `绿灯 ${mulGreen}/36${mulRed ? ` · 待练 ${mulRed}` : ""}`,
-        units: [
-          { v: 0, label: "全册" },
-          { v: 1, label: "1混合" },
-          { v: 2, label: "2测量" },
-          { v: 3, label: "3大数" },
-          { v: 4, label: "4观察" },
-          { v: 5, label: "5图形" },
-          { v: 6, label: "6乘除" },
-          { v: 7, label: "7小数" },
-          { v: 8, label: "8统计" }
-        ],
-        tiles: [
-          { icon: "grid",  name: "九九彩虹表", sub: "点格子精准扫盲", action: "heatmap" },
-          { icon: "plus",  name: "加法竖式",   sub: "满十进位亮红灯", mode: "math_vertical", kind: "add" },
-          { icon: "minus", name: "减法竖式",   sub: "退位借十不出错", mode: "math_vertical", kind: "sub" },
-          { icon: "ruler", name: "混合与小数", sub: "顺序与单位换算", mode: "math_sync" },
-          { icon: "shape", name: "图形与观察", sub: "角/周长/看物体", mode: "math_shape" },
-          { icon: "story", name: "两步应用题", sub: "读题拆解不发懵", mode: "math_word" }
-        ]
-      },
-      english: {
-        stat: `已掌握 ${engGreen}/88 词 · 26拼读`,
-        units: [
-          { v: 0, label: "全册" },
-          { v: 1, label: "Unit 1" },
-          { v: 2, label: "Unit 2" },
-          { v: 3, label: "Unit 3" },
-          { v: 4, label: "Unit 4" },
-          { v: 5, label: "Unit 5" },
-          { v: 6, label: "Unit 6" }
-        ],
-        tiles: [
-          { icon: "cards",   name: "88词点读卡", sub: "Unit 1–6 发音", action: "wordcards" },
-          { icon: "ear",     name: "听音认图",   sub: "慢速听音选图",  mode: "eng_listen" },
-          { icon: "blocks",  name: "字母积木",   sub: "拼写核心单词",  mode: "eng_spell" },
-          { icon: "chat",    name: "情景对话",   sub: "Unit 1–6 配对", mode: "eng_dialogue" },
-          { icon: "phonics", name: "26字母拼读", sub: "听首尾音辨字母", mode: "eng_phonics" },
-          { icon: "spark",   name: "错词冲刺",   sub: "红灯生词清零",  mode: "eng_listen" }
-        ]
-      },
-      chinese: {
-        stat: `120词 · 24多音 · ${essays.length}篇作文`,
-        units: [
-          { v: 0, label: "全册" },
-          { v: 1, label: "第1单元" },
-          { v: 2, label: "第2单元" },
-          { v: 3, label: "第3单元" },
-          { v: 4, label: "第4单元" },
-          { v: 5, label: "第5单元" },
-          { v: 6, label: "第6单元" },
-          { v: 7, label: "第7单元" },
-          { v: 8, label: "第8单元" }
-        ],
-        tiles: [
-          { icon: "quill",   name: "8篇习作积木", sub: "4步搭出300字",  action: "writing_prompts" },
-          { icon: "spark",   name: "句子吹泡泡",  sub: "五感扩句不凑字", action: "writing_bubbles" },
-          { icon: "feather", name: "看拼音选字",  sub: "全册120高频词",  mode: "cn_vocab" },
-          { icon: "garden",  name: "语文园地",    sub: "病句中心句成语", mode: "cn_garden" },
-          { icon: "scroll",  name: "古诗接龙",    sub: "全册必背名句",   mode: "cn_poem" },
-          { icon: "seal",    name: "多音字挑战",  sub: "24个课本蓝字",   mode: "cn_poly" }
-        ]
-      }
-    };
-
-    const currentLab = labMeta[activeLab] || labMeta.math;
     const mascotMood = allDone ? "celebrate" : doneCount >= 3 ? "cheer" : "ready";
     const flowerTones = [
       { lit: log.math >= 1, tone: "math" },
@@ -326,16 +228,18 @@ window.AppUI = (function () {
     ];
 
     container.innerHTML = `
-      <!-- 1. 5层真3D景深「东方宣纸手工纸雕光影立体剧场盒」+ 6朵小花邮票进度 + 烫金主钮 -->
+      <!-- 1. 立体剧场小花进度 + 唯一醒目主按钮 -->
       <section class="hero-editorial">
         <div class="diorama-book-card">
           ${window.KawaiiArt.dioramaHero(mascotMood)}
           <div class="diorama-caption-bar">
             <div class="diorama-title-row">
-              <h1 class="ed-h1" style="font-size:23px;margin-bottom:0;">${allDone ? `${escHtml(st.childName)}满星啦` : `${escHtml(st.childName)}的今日六关`}</h1>
+              <h1 class="ed-h1" style="font-size:23px;margin-bottom:0;">${allDone ? `${escHtml(st.childName)}今日满星啦` : `${escHtml(st.childName)}的今日六关`}</h1>
               <span class="flower-count-tag">${doneCount} / 6</span>
             </div>
-            <p class="ed-lead" style="font-size:12.5px;">${allDone ? "6 朵小花全点亮！额外 +5 颗星已进账，去挑一杯香甜奶茶吧。" : "闯 1 关解锁 1 张贴纸并点亮小花，满 6 朵额外奖 5 颗星。"}</p>
+            <p class="ed-lead" style="font-size:12.5px;">${allDone
+              ? `今日 6 关已全通（今日攒星 ${quota.earned}/${quota.cap} ★），去「我的奖励」看贴纸或挑奶茶吧！`
+              : `一步一关不迷路：每天最多攒 ${quota.cap} ★，每过 1 关解锁 1 张贴纸。`}</p>
             <div class="flower-stamp-row" aria-label="今日小花进度">
               ${flowerTones.map(f => `<span class="flower-stamp ${f.lit ? "lit" : ""}">${window.KawaiiArt.flowerStamp(f.lit, f.tone)}</span>`).join("")}
             </div>
@@ -343,25 +247,25 @@ window.AppUI = (function () {
         </div>
         ${nextQuest
           ? `<button class="btn btn-primary foil-shimmer btn-block" id="btn-hero-start">开始第 ${nextQuest.no} 关 · ${nextQuest.title} →</button>`
-          : `<button class="btn btn-gold foil-shimmer btn-block" id="btn-hero-vouchers">今日已满星 · 去兑换奶茶奖励 →</button>`}
+          : `<button class="btn btn-gold foil-shimmer btn-block" id="btn-hero-vouchers">今日已满星 · 去「我的奖励」看看 →</button>`}
         ${fsrsDue.length > 0 ? `
           <button class="fsrs-rescue-strip" id="btn-fsrs-rescue">
             <div class="fsrs-rescue-left">
               <span class="fsrs-dot"></span>
               <div>
                 <div class="fsrs-rescue-title">记忆急救站 · ${fsrsDue.length} 项快到遗忘临界点</div>
-                <div class="fsrs-rescue-sub">FSRS 智能挑出最容易忘的题，3 分钟抢救最值钱！</div>
+                <div class="fsrs-rescue-sub">3 分钟抢救最容易忘的题，记牢不丢分！</div>
               </div>
             </div>
-            <span class="fsrs-rescue-cta">抢救复习 →</span>
+            <span class="fsrs-rescue-cta">去复习 →</span>
           </button>
         ` : ""}
       </section>
 
-      <!-- 2. 中华传统色 × 日系绘本萌物 2×3 手工纸艺立体色卡 -->
+      <!-- 2. 简洁 2×3 今日闯关路线卡 -->
       <section class="ed-section">
         <div class="section-head-row">
-          <h2 class="ed-h2">每日绘本色卡</h2>
+          <h2 class="ed-h2">今日闯关路线</h2>
           <button class="quest-rotate-btn" id="btn-rotate-quests" title="轮换一套新的三科知识点组合">↻ 换一批知识点</button>
         </div>
 
@@ -390,52 +294,159 @@ window.AppUI = (function () {
           `).join("")}
         </div>
 
-        <button class="bonus-swatch-bar foil-shimmer craft-tilt" id="btn-quest-chest">
-          <div class="bonus-swatch-left">
-            <span class="bonus-gift-art">${window.KawaiiArt.giftBox()}</span>
-            <div>
-              <div class="bonus-swatch-title">鹅黄 · 今日满星礼盒</div>
-              <div class="bonus-swatch-sub">${allDone ? "今日 6 关全通关，额外星星已发放到账" : `再点亮 ${6 - doneCount} 朵小花开启礼盒`}</div>
-            </div>
-          </div>
-          <span class="bonus-swatch-val">+5 ★</span>
-        </button>
-
-        <!-- 妃色烫金 · 小公主作文魔法屋直达卡 -->
-        <button class="writing-entry-banner foil-shimmer craft-tilt" id="btn-open-writing-home">
-          <div class="writing-entry-left">
-            <span class="writing-entry-art">${window.KawaiiArt.writingBannerArt()}</span>
-            <div style="min-width:0;">
-              <div class="writing-entry-kicker">妃色 · 三上 8 篇习作专救</div>
-              <div class="writing-entry-title">小公主作文魔法屋</div>
-              <div class="writing-entry-sub">4 步选积木 · 轻松搭出 300 字宣纸佳作</div>
-            </div>
-          </div>
-          <span class="writing-entry-cta">${essays.length > 0 ? `已写 ${essays.length} 篇` : "去搭作文"}</span>
+        <button class="home-hub-hint" id="btn-goto-practice">
+          <span>📖 想听绘本点读课文、搭作文或挑单元专项练习？</span>
+          <strong>进专项工坊 →</strong>
         </button>
       </section>
+    `;
 
-      <!-- 3. 自由专项练习（直角分段器 + 按单元同步筛选 + 手绘小图标网格） -->
-      <section class="ed-section">
+    const heroStart = container.querySelector("#btn-hero-start");
+    if (heroStart && nextQuest) heroStart.onclick = () => launchQuest(nextQuest);
+    const rotateQuestsBtn = container.querySelector("#btn-rotate-quests");
+    if (rotateQuestsBtn) {
+      rotateQuestsBtn.onclick = () => {
+        window.AppSound.playClick();
+        if (window.AppStore.bumpDailyQuestOffset) window.AppStore.bumpDailyQuestOffset();
+        window.AppUI.toast("已为你轮换一组全新的语数英知识点！");
+        renderHome(container);
+      };
+    }
+    const heroVouchers = container.querySelector("#btn-hero-vouchers");
+    if (heroVouchers) heroVouchers.onclick = () => switchTab("rewards");
+    const rescueBtn = container.querySelector("#btn-fsrs-rescue");
+    if (rescueBtn) rescueBtn.onclick = () => launchGame("fsrs_rescue", null);
+    container.querySelectorAll("[data-quest-id]").forEach(btn => {
+      btn.onclick = () => {
+        const q = activeQuests.find(x => x.id === btn.getAttribute("data-quest-id"));
+        if (q) launchQuest(q);
+      };
+    });
+    const gotoPrac = container.querySelector("#btn-goto-practice");
+    if (gotoPrac) gotoPrac.onclick = () => switchTab("practice");
+  }
+
+  // ---- Tab 2：清晰分科「专项工坊」（绘本点读课文与老师笔记 + 专项练 + 作文 + 思维实验） ----
+  function renderPractice(container) {
+    const st = window.AppStore.getState();
+    const mulKeys = Object.keys(st.mulMatrix);
+    const mulGreen = mulKeys.filter(k => st.mulMatrix[k].status === "green").length;
+    const mulRed = mulKeys.filter(k => st.mulMatrix[k].status === "red").length;
+    const engGreen = Object.keys(st.engMastery).filter(k => st.engMastery[k].status === "green").length;
+    const essays = st.essays || [];
+    const curUnit = labUnit[activeLab] || 0;
+
+    const labMeta = {
+      english: {
+        stat: `已掌握 ${engGreen}/88 词 · 26拼读`,
+        tbTitle: "英语 Unit 1–6 可爱绘本点读与笔记",
+        tbSub: "点句子听三年级偏慢真人发音 · 附老师红笔考点",
+        tbSubject: "english",
+        units: [
+          { v: 0, label: "全册" }, { v: 1, label: "Unit 1" }, { v: 2, label: "Unit 2" },
+          { v: 3, label: "Unit 3" }, { v: 4, label: "Unit 4" }, { v: 5, label: "Unit 5" }, { v: 6, label: "Unit 6" }
+        ],
+        tiles: [
+          { icon: "cards",   name: "88词点读卡", sub: "Unit 1–6 发音", action: "wordcards" },
+          { icon: "ear",     name: "听音认图",   sub: "含拼读记忆卡",  mode: "eng_listen" },
+          { icon: "blocks",  name: "字母积木",   sub: "防乱点逐位拼词", mode: "eng_spell" },
+          { icon: "chat",    name: "情景对话",   sub: "Unit 1–6 配对", mode: "eng_dialogue" },
+          { icon: "phonics", name: "26字母拼读", sub: "听首尾音辨字母", mode: "eng_phonics" },
+          { icon: "spark",   name: "错词冲刺",   sub: "红灯生词清零",  mode: "eng_listen" }
+        ]
+      },
+      math: {
+        stat: `口诀绿灯 ${mulGreen}/36${mulRed ? ` · 待练 ${mulRed}` : ""}`,
+        tbTitle: "数学 6 大单元例题图解与原理笔记",
+        tbSub: "混合运算/测量/角周长/小数补0 · 听老师讲透原理",
+        tbSubject: "math",
+        units: [
+          { v: 0, label: "全册" }, { v: 1, label: "1混合" }, { v: 2, label: "2测量" }, { v: 3, label: "3大数" },
+          { v: 4, label: "4观察" }, { v: 5, label: "5图形" }, { v: 6, label: "6乘除" }, { v: 7, label: "7小数" }, { v: 8, label: "8统计" }
+        ],
+        tiles: [
+          { icon: "grid",    name: "九九彩虹表", sub: "点格子精准扫盲", action: "heatmap" },
+          { icon: "plus",    name: "加法竖式",   sub: "满十进位亮红灯", mode: "math_vertical", kind: "add" },
+          { icon: "minus",   name: "减法竖式",   sub: "退位借十不出错", mode: "math_vertical", kind: "sub" },
+          { icon: "ruler",   name: "混合与小数", sub: "顺序与单位换算", mode: "math_sync" },
+          { icon: "shape",   name: "图形与观察", sub: "角/周长/看物体", mode: "math_shape" },
+          { icon: "story",   name: "两步应用题", sub: "读题拆解不发懵", mode: "math_word" },
+          { icon: "sandbox", name: "数学直觉沙盒", sub: "点子阵与元角分", cog: "math_sim" },
+          { icon: "twotier", name: "二阶原理诊断", sub: "结论+理由不瞎蒙", cog: "two_tier" }
+        ]
+      },
+      chinese: {
+        stat: `120高频词 · 24多音字`,
+        tbTitle: "语文必背古诗与文言文精读笔记",
+        tbSub: "山行/望洞庭/早发白帝城/西湖/司马光 · 红笔批注",
+        tbSubject: "chinese",
+        units: [
+          { v: 0, label: "全册" }, { v: 1, label: "第1单元" }, { v: 2, label: "第2单元" }, { v: 3, label: "第3单元" },
+          { v: 4, label: "第4单元" }, { v: 5, label: "第5单元" }, { v: 6, label: "第6单元" }, { v: 7, label: "第7单元" }, { v: 8, label: "第8单元" }
+        ],
+        tiles: [
+          { icon: "feather",   name: "看拼音选字", sub: "120词小词典卡",  mode: "cn_vocab" },
+          { icon: "garden",    name: "语文园地",   sub: "病句中心句成语", mode: "cn_garden" },
+          { icon: "scroll",    name: "古诗接龙",   sub: "全册必背名句",   mode: "cn_poem" },
+          { icon: "seal",      name: "多音字挑战", sub: "24个课本蓝字",   mode: "cn_poly" },
+          { icon: "detective", name: "马虎小熊查虫", sub: "当老师抓错作业", cog: "error_detective" },
+          { icon: "twotier",   name: "二阶原理诊断", sub: "破除假掌握陷阱", cog: "two_tier" }
+        ]
+      },
+      writing: {
+        stat: `已写 ${essays.length} 篇宣纸佳作`,
+        tbTitle: "",
+        tbSub: "",
+        tbSubject: "",
+        units: [],
+        tiles: [
+          { icon: "quill",   name: "8篇习作短句积木", sub: "短句胶囊搭300字", action: "writing_prompts" },
+          { icon: "spark",   name: "句子吹泡泡",     sub: "12张高清实景扩句", action: "writing_bubbles" },
+          { icon: "parsons", name: "段落排排站",     sub: "踢掉流水账练骨架", cog: "parsons" },
+          { icon: "scroll",  name: "我的作文集",     sub: `珍藏 ${essays.length} 篇佳作`, action: "writing_gallery" }
+        ]
+      }
+    };
+
+    const currentLab = labMeta[activeLab] || labMeta.english;
+
+    container.innerHTML = `
+      <section class="ed-section" style="margin-top:6px;">
         <div class="section-head-row">
-          <h2 class="ed-h2">自由专项练习</h2>
+          <h1 class="ed-h1" style="font-size:22px;margin-bottom:0;">专项工坊与课本点读</h1>
           <span class="section-meta">${currentLab.stat}</span>
         </div>
 
-        <div class="seg-control" role="tablist">
-          <button class="seg-btn ${activeLab === "math" ? "active" : ""}" data-lab="math">数学</button>
+        <div class="seg-control seg-4" role="tablist" style="margin-top:12px;">
           <button class="seg-btn ${activeLab === "english" ? "active" : ""}" data-lab="english">英语</button>
+          <button class="seg-btn ${activeLab === "math" ? "active" : ""}" data-lab="math">数学</button>
           <button class="seg-btn ${activeLab === "chinese" ? "active" : ""}" data-lab="chinese">语文</button>
+          <button class="seg-btn ${activeLab === "writing" ? "active" : ""}" data-lab="writing">作文</button>
         </div>
 
-        <div class="unit-filter-row" aria-label="按学校同步单元筛选">
-          <span class="unit-filter-lbl">同步单元</span>
-          <div class="unit-pills" style="margin-bottom:0;padding-bottom:2px;">
-            ${currentLab.units.map(u => `
-              <button class="unit-pill ${curUnit === u.v ? "active" : ""}" data-lab-unit="${u.v}">${u.label}</button>
-            `).join("")}
+        ${currentLab.tbTitle ? `
+          <button class="tb-entry-banner foil-shimmer craft-tilt" id="btn-open-textbook">
+            <div class="tb-entry-left">
+              <span class="tb-entry-seal">读</span>
+              <div style="min-width:0;">
+                <div class="tb-entry-title">${escHtml(currentLab.tbTitle)}</div>
+                <div class="tb-entry-sub">${escHtml(currentLab.tbSub)}</div>
+              </div>
+            </div>
+            <span class="tb-entry-cta">点读 →</span>
+          </button>
+        ` : ""}
+
+        ${currentLab.units.length > 0 ? `
+          <div class="unit-filter-row" aria-label="按学校同步单元筛选">
+            <span class="unit-filter-lbl">同步单元</span>
+            <div class="unit-pills" style="margin-bottom:0;padding-bottom:2px;">
+              ${currentLab.units.map(u => `
+                <button class="unit-pill ${curUnit === u.v ? "active" : ""}" data-lab-unit="${u.v}">${u.label}</button>
+              `).join("")}
+            </div>
           </div>
-        </div>
+        ` : ""}
 
         <div class="lab-grid">
           ${currentLab.tiles.map((t, idx) => `
@@ -449,146 +460,13 @@ window.AppUI = (function () {
           `).join("")}
         </div>
       </section>
-
-      <!-- 4. 认知效率实验室（4 大内生高卷入思维玩法 · 彻底告别死记硬背与盲猜） -->
-      <section class="ed-section">
-        <div class="section-head-row">
-          <h2 class="ed-h2">思维深度实验室</h2>
-          <span class="section-meta">动手理解 · 破除假掌握</span>
-        </div>
-        <div class="lab-grid">
-          <button class="lab-tile cog-lab-tile" data-cog-launch="two_tier">
-            <span class="lab-tile-art">${window.KawaiiArt.labIcon("twotier")}</span>
-            <div style="min-width:0;">
-              <div class="lab-tile-name">二阶原理诊断</div>
-              <div class="lab-tile-sub">结论+理由不瞎蒙</div>
-            </div>
-          </button>
-          <button class="lab-tile cog-lab-tile" data-cog-launch="math_sim">
-            <span class="lab-tile-art">${window.KawaiiArt.labIcon("sandbox")}</span>
-            <div style="min-width:0;">
-              <div class="lab-tile-name">数学直觉沙盒</div>
-              <div class="lab-tile-sub">点子阵与元角分钱盘</div>
-            </div>
-          </button>
-          <button class="lab-tile cog-lab-tile" data-cog-launch="parsons">
-            <span class="lab-tile-art">${window.KawaiiArt.labIcon("parsons")}</span>
-            <div style="min-width:0;">
-              <div class="lab-tile-name">段落排排站</div>
-              <div class="lab-tile-sub">踢掉流水账练作文骨</div>
-            </div>
-          </button>
-          <button class="lab-tile cog-lab-tile" data-cog-launch="error_detective">
-            <span class="lab-tile-art">${window.KawaiiArt.labIcon("detective")}</span>
-            <div style="min-width:0;">
-              <div class="lab-tile-name">马虎小熊查虫</div>
-              <div class="lab-tile-sub">当小老师抓作业错步</div>
-            </div>
-          </button>
-        </div>
-      </section>
-
-      <!-- 5. 三上全科知识星图（博物图鉴 · 胜任感内驱可视化） -->
-      ${atlas ? `
-        <section class="ed-section">
-          <div class="section-head-row">
-            <h2 class="ed-h2">三上知识博物星图</h2>
-            <span class="section-meta">${atlas.fsrs.totalReviewed > 0 ? `记忆牢固度 ${atlas.fsrs.retentionAvg}%` : "点亮你的三年级版图"}</span>
-          </div>
-          <div class="atlas-card">
-            <div class="atlas-row">
-              <div class="atlas-row-head">
-                <span class="atlas-subj tone-math">天缥 · 数学</span>
-                <span class="atlas-val">口诀绿灯 ${atlas.math.mulGreen}/${atlas.math.mulTotal} · FSRS 稳固 ${atlas.math.mathSolid}</span>
-              </div>
-              <div class="atlas-bar-track"><div class="atlas-bar-fill fill-math" style="width:${Math.max(4, atlas.math.pct)}%;"></div></div>
-            </div>
-            <div class="atlas-row">
-              <div class="atlas-row-head">
-                <span class="atlas-subj tone-eng">竹青 · 英语</span>
-                <span class="atlas-val">已掌握 ${atlas.english.done}/${atlas.english.total} 词</span>
-              </div>
-              <div class="atlas-unit-cells">
-                ${atlas.english.units.map(u => `
-                  <div class="atlas-cell ${u.pct >= 60 ? "lit-eng" : u.pct > 0 ? "warm" : ""}">
-                    <span>${u.label}</span>
-                    <small>${u.done}/${u.total}</small>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-            <div class="atlas-row" style="margin-bottom:0;">
-              <div class="atlas-row-head">
-                <span class="atlas-subj tone-cn">妃色 · 语文</span>
-                <span class="atlas-val">全册 8 单元 · 作文 ${atlas.chinese.essays} 篇</span>
-              </div>
-              <div class="atlas-unit-cells cells-8">
-                ${atlas.chinese.units.map(u => `
-                  <div class="atlas-cell ${u.essayDone ? "lit-cn" : u.learned > 0 ? "warm" : ""}">
-                    <span>${u.unit}单</span>
-                    <small>${u.essayDone ? "文✓" : `${u.learned}词`}</small>
-                  </div>
-                `).join("")}
-              </div>
-            </div>
-          </div>
-        </section>
-      ` : ""}
     `;
 
-    const heroStart = container.querySelector("#btn-hero-start");
-    if (heroStart && nextQuest) {
-      heroStart.onclick = () => launchQuest(nextQuest);
-    }
-    const rotateQuestsBtn = container.querySelector("#btn-rotate-quests");
-    if (rotateQuestsBtn) {
-      rotateQuestsBtn.onclick = () => {
+    const tbBtn = container.querySelector("#btn-open-textbook");
+    if (tbBtn) {
+      tbBtn.onclick = () => {
         window.AppSound.playClick();
-        if (window.AppStore.bumpDailyQuestOffset) window.AppStore.bumpDailyQuestOffset();
-        window.AppUI.toast("已为你轮换一组全新的语数英知识点！");
-        renderHome(container);
-      };
-    }
-    const heroVouchers = container.querySelector("#btn-hero-vouchers");
-    if (heroVouchers) {
-      heroVouchers.onclick = () => switchTab("vouchers");
-    }
-    const rescueBtn = container.querySelector("#btn-fsrs-rescue");
-    if (rescueBtn) {
-      rescueBtn.onclick = () => launchGame("fsrs_rescue", null);
-    }
-    container.querySelectorAll("[data-cog-launch]").forEach(btn => {
-      btn.onclick = () => {
-        window.AppSound.playClick();
-        const kind = btn.getAttribute("data-cog-launch");
-        window.CognitiveLab.start(kind, (gotoTab) => {
-          if (gotoTab) switchTab(gotoTab);
-          else renderCurrentView();
-        });
-      };
-    });
-
-    container.querySelectorAll("[data-quest-id]").forEach(btn => {
-      btn.onclick = () => {
-        const q = activeQuests.find(x => x.id === btn.getAttribute("data-quest-id"));
-        if (q) launchQuest(q);
-      };
-    });
-
-    container.querySelector("#btn-quest-chest").onclick = () => {
-      window.AppSound.playClick();
-      if (allDone) switchTab("vouchers");
-      else window.AppUI.toast(`再闯过 ${6 - doneCount} 关，即可开启满星宝箱拿 +5 颗星星`);
-    };
-
-    const wrHomeBtn = container.querySelector("#btn-open-writing-home");
-    if (wrHomeBtn) {
-      wrHomeBtn.onclick = () => {
-        window.AppSound.playClick();
-        window.AppWriting.open("prompts", (gotoTab) => {
-          if (gotoTab) switchTab(gotoTab);
-          else renderCurrentView();
-        });
+        if (window.AppTextbook) window.AppTextbook.open(currentLab.tbSubject, () => renderCurrentView());
       };
     }
 
@@ -596,7 +474,7 @@ window.AppUI = (function () {
       btn.onclick = () => {
         window.AppSound.playClick();
         activeLab = btn.getAttribute("data-lab");
-        renderHome(container);
+        renderPractice(container);
       };
     });
 
@@ -604,7 +482,7 @@ window.AppUI = (function () {
       btn.onclick = () => {
         window.AppSound.playClick();
         labUnit[activeLab] = Number(btn.getAttribute("data-lab-unit"));
-        renderHome(container);
+        renderPractice(container);
       };
     });
 
@@ -613,7 +491,13 @@ window.AppUI = (function () {
         const tile = currentLab.tiles[Number(btn.getAttribute("data-lab-tile"))];
         if (!tile) return;
         const pickedUnit = labUnit[activeLab] || 0;
-        if (tile.action === "heatmap") {
+        if (tile.cog && window.CognitiveLab) {
+          window.AppSound.playClick();
+          window.CognitiveLab.start(tile.cog, (gotoTab) => {
+            if (gotoTab) switchTab(gotoTab);
+            else renderCurrentView();
+          });
+        } else if (tile.action === "heatmap") {
           window.AppSound.playClick();
           openHeatmapModal();
         } else if (tile.action === "wordcards") {
@@ -631,6 +515,12 @@ window.AppUI = (function () {
             if (gotoTab) switchTab(gotoTab);
             else renderCurrentView();
           });
+        } else if (tile.action === "writing_gallery") {
+          window.AppSound.playClick();
+          window.AppWriting.open("gallery", (gotoTab) => {
+            if (gotoTab) switchTab(gotoTab);
+            else renderCurrentView();
+          });
         } else if (tile.mode) {
           const opts = {};
           if (tile.kind) opts.kind = tile.kind;
@@ -639,6 +529,31 @@ window.AppUI = (function () {
         }
       };
     });
+  }
+
+  // ---- Tab 3：合并「我的奖励」（安静书贴纸墙 + 无期限兑换券票夹） ----
+  function renderRewards(container) {
+    const pending = window.AppStore.getPendingVouchers();
+    container.innerHTML = `
+      <div class="seg-control" style="margin:12px 0 6px;">
+        <button class="seg-btn ${rewardSubTab === "book" ? "active" : ""}" data-rw-sub="book">安静书贴纸墙</button>
+        <button class="seg-btn ${rewardSubTab === "vouchers" ? "active" : ""}" data-rw-sub="vouchers">兑换券票夹${pending.length ? ` (${pending.length})` : ""}</button>
+      </div>
+      <div id="rewards-sub-host"></div>
+    `;
+    container.querySelectorAll("[data-rw-sub]").forEach(btn => {
+      btn.onclick = () => {
+        window.AppSound.playClick();
+        rewardSubTab = btn.getAttribute("data-rw-sub");
+        renderRewards(container);
+      };
+    });
+    const host = container.querySelector("#rewards-sub-host");
+    if (rewardSubTab === "vouchers") {
+      window.AppVouchers.render(host, renderHeaderAndAlert);
+    } else {
+      window.AppQuietBook.render(host, () => switchTab("home"));
+    }
   }
 
   function openHeatmapModal() {
@@ -738,8 +653,42 @@ window.AppUI = (function () {
 
         ${pending.length > 0 ? `
           <div class="hint-box" style="margin-top:0;margin-bottom:14px;">
-            <strong>待兑现提醒：</strong>当前有 ${pending.length} 张待兑现奖励券，切至「03 兑换券」即可核销盖章或延期。
+            <strong>票夹状态：</strong>当前有 ${pending.length} 张待核销兑换券（长期有效无倒计时），随时可在「我的奖励 → 兑换券票夹」核销盖章。
           </div>` : ""}
+
+        ${(() => {
+          const atlas = window.LearningEngine ? window.LearningEngine.getKnowledgeAtlas() : null;
+          if (!atlas) return "";
+          return `
+            <div style="font-size:13px;font-weight:800;margin-bottom:6px;">三上全科知识博物星图（记忆牢固度 ${atlas.fsrs.retentionAvg}%）</div>
+            <div class="atlas-card" style="margin-bottom:14px;">
+              <div class="atlas-row">
+                <div class="atlas-row-head">
+                  <span class="atlas-subj tone-math">天缥 · 数学</span>
+                  <span class="atlas-val">口诀绿灯 ${atlas.math.mulGreen}/${atlas.math.mulTotal} · FSRS 稳固 ${atlas.math.mathSolid}</span>
+                </div>
+                <div class="atlas-bar-track"><div class="atlas-bar-fill fill-math" style="width:${Math.max(4, atlas.math.pct)}%;"></div></div>
+              </div>
+              <div class="atlas-row">
+                <div class="atlas-row-head">
+                  <span class="atlas-subj tone-eng">竹青 · 英语</span>
+                  <span class="atlas-val">已掌握 ${atlas.english.done}/${atlas.english.total} 词</span>
+                </div>
+                <div class="atlas-unit-cells">
+                  ${atlas.english.units.map(u => `<div class="atlas-cell ${u.pct >= 60 ? "lit-eng" : u.pct > 0 ? "warm" : ""}"><span>${u.label}</span><small>${u.done}/${u.total}</small></div>`).join("")}
+                </div>
+              </div>
+              <div class="atlas-row" style="margin-bottom:0;">
+                <div class="atlas-row-head">
+                  <span class="atlas-subj tone-cn">妃色 · 语文</span>
+                  <span class="atlas-val">全册 8 单元 · 作文 ${atlas.chinese.essays} 篇</span>
+                </div>
+                <div class="atlas-unit-cells cells-8">
+                  ${atlas.chinese.units.map(u => `<div class="atlas-cell ${u.essayDone ? "lit-cn" : u.learned > 0 ? "warm" : ""}"><span>${u.unit}单</span><small>${u.essayDone ? "文✓" : `${u.learned}词`}</small></div>`).join("")}
+                </div>
+              </div>
+            </div>`;
+        })()}
 
         <div style="font-size:13px;font-weight:800;margin-bottom:4px;">九九乘法热力矩阵（周末 3 分钟抽查胭脂红灯）</div>
         ${window.AppGames.renderMulHeatmapHtml(false)}
@@ -823,7 +772,7 @@ window.AppUI = (function () {
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line-soft);">
               <div>
                 <div style="font-family:var(--font-title);font-size:15px;font-weight:900;">${escHtml(tpl.title)}</div>
-                <div style="font-size:12px;color:var(--muted);">需要 ${tpl.cost} 颗星 · 限时 ${tpl.expireHours || 24} 小时</div>
+                <div style="font-size:12px;color:var(--muted);">需要 ${tpl.cost} 颗星 · 长期有效随时核销</div>
               </div>
               <div style="display:flex;gap:6px;">
                 <button class="btn btn-soft btn-sm" data-edit-tpl="${tpl.id}">编辑</button>
@@ -837,6 +786,14 @@ window.AppUI = (function () {
       <section class="ed-section">
         <p class="eyebrow">SETTINGS & BACKUP</p>
         <h2 class="ed-h2" style="margin-bottom:14px;">设置与进度防丢备份</h2>
+        <div class="form-group">
+          <label class="form-label">每日攒星硬上限（防无限刷爆爸爸 · 当前今日 ${window.AppStore.getDailyStarQuota().earned}/${window.AppStore.getDailyStarQuota().cap} ★）</label>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+            ${[10, 15, 18, 25].map(v => `
+              <button class="btn ${window.AppStore.getDailyStarQuota().cap === v ? "btn-primary" : "btn-soft"} btn-sm" data-set-star-cap="${v}">${v} ★/天</button>
+            `).join("")}
+          </div>
+        </div>
         <div class="form-group">
           <label class="form-label">宝贝昵称</label>
           <div style="display:flex;gap:8px;">
@@ -872,6 +829,17 @@ window.AppUI = (function () {
       parentUnlocked = false;
       renderParent(container);
     };
+
+    container.querySelectorAll("[data-set-star-cap]").forEach(btn => {
+      btn.onclick = () => {
+        const cap = Number(btn.getAttribute("data-set-star-cap"));
+        window.AppStore.setDailyStarCap(cap);
+        window.AppSound.playClick();
+        window.AppUI.toast(`每日最多可攒星星已设为 ${cap} ★`);
+        renderHeaderAndAlert();
+        renderParent(container);
+      };
+    });
 
     const parentWrBtn = container.querySelector("#btn-parent-open-writing");
     if (parentWrBtn) {
@@ -1019,15 +987,9 @@ window.AppUI = (function () {
         <label class="form-label">一句话说明</label>
         <input class="form-input" id="ed-sub" value="${escHtml(data.subtitle)}" placeholder="例如：去甜品店自选一个口味" />
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <div class="form-group">
-          <label class="form-label">所需星星</label>
-          <input class="form-input" id="ed-cost" type="number" min="1" max="500" value="${data.cost}" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">限时有效（小时）</label>
-          <input class="form-input" id="ed-hours" type="number" min="1" max="720" value="${data.expireHours || 24}" />
-        </div>
+      <div class="form-group">
+        <label class="form-label">所需星星（兑换后长期有效，不限时随时核销）</label>
+        <input class="form-input" id="ed-cost" type="number" min="1" max="500" value="${data.cost}" />
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button class="btn btn-soft" id="ed-cancel">取消</button>
@@ -1039,7 +1001,6 @@ window.AppUI = (function () {
         const title = modalEl.querySelector("#ed-title").value.trim();
         const subtitle = modalEl.querySelector("#ed-sub").value.trim();
         const cost = Math.max(1, Number(modalEl.querySelector("#ed-cost").value) || 15);
-        const expireHours = Math.max(1, Number(modalEl.querySelector("#ed-hours").value) || 24);
         if (!title) { window.AppUI.toast("请填写奖励名称"); return; }
         window.AppStore.saveVoucherTemplate({
           id: data.id,
@@ -1047,7 +1008,6 @@ window.AppUI = (function () {
           subtitle: subtitle || "小公主努力学习的专属奖励",
           icon: data.icon || "🎁",
           cost,
-          expireHours,
           color: data.color || "#111111"
         });
         window.AppUI.closeModal();
@@ -1064,14 +1024,22 @@ window.AppUI = (function () {
       n.classList.toggle("active", n.getAttribute("data-tab") === currentTab);
     });
     if (currentTab === "home") renderHome(main);
-    else if (currentTab === "book") window.AppQuietBook.render(main, () => switchTab("home"));
-    else if (currentTab === "vouchers") window.AppVouchers.render(main, renderHeaderAndAlert);
+    else if (currentTab === "practice") renderPractice(main);
+    else if (currentTab === "rewards") renderRewards(main);
     else if (currentTab === "parent") renderParent(main);
   }
 
   function switchTab(tab) {
     window.AppSound.playClick();
-    currentTab = tab;
+    if (tab === "book") {
+      currentTab = "rewards";
+      rewardSubTab = "book";
+    } else if (tab === "vouchers") {
+      currentTab = "rewards";
+      rewardSubTab = "vouchers";
+    } else {
+      currentTab = tab;
+    }
     renderCurrentView();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -1112,7 +1080,6 @@ window.AppUI = (function () {
       window.AppUI.toast(st.soundOn ? "已开启提示音效" : "已切换为静音模式");
     };
     renderCurrentView();
-    startCountdownLoop();
     startEyeCareGuard();
   });
 

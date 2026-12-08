@@ -362,15 +362,15 @@ window.AppSound = (function () {
       if (onStep) onStep(idx);
       const afterOne = () => {
         if (token !== playToken) return;
-        setTimeout(nextLetter, 95);
+        setTimeout(nextLetter, 55);
       };
       const src = resolveLocalAudioSrc("en", `letter:${ch}`);
       if (src) {
-        playAudioSrc(src, 1.08, token, afterOne, () => {
-          if (!speakViaSynth(ch.toUpperCase(), "en-US", 0.9, token, afterOne)) afterOne();
+        playAudioSrc(src, 1.12, token, afterOne, () => {
+          if (!speakViaSynth(ch.toUpperCase(), "en-US", 0.96, token, afterOne)) afterOne();
         });
       } else {
-        if (!speakViaSynth(ch.toUpperCase(), "en-US", 0.9, token, afterOne)) afterOne();
+        if (!speakViaSynth(ch.toUpperCase(), "en-US", 0.96, token, afterOne)) afterOne();
       }
     }
 
@@ -378,13 +378,14 @@ window.AppSound = (function () {
     return true;
   }
 
-  // ---- 英文朗读（站内/内联真人 MP3 首选 → 有道在线英音音频兜底 → 原生语音兜底） ----
+  // ---- 英文朗读（单词清晰自然 1.0× / 慢读 0.82×；整句 MP3 已按三年级偏慢 -15% 预生成） ----
   function speakEnglish(text, slow) {
     const clean = String(text == null ? "" : text).trim();
     if (!clean) return false;
     stopSpeech();
     const token = playToken;
-    const rate = slow ? 0.72 : 1.0;
+    const isSentence = /\s+/.test(clean);
+    const rate = slow ? (isSentence ? 0.86 : 0.82) : 1.0;
 
     // 1. 首选：预生成的站内/离线内联真人级 MP3（微信/手机 100% 原生支持）
     const localSrc = resolveLocalAudioSrc("en", clean);
@@ -393,7 +394,7 @@ window.AppSound = (function () {
         // MP3 加载异常时平滑降级到有道英音或原生语音
         const ydUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
         playAudioSrc(ydUrl, rate, token, null, () => {
-          speakViaSynth(clean, "en-US", slow ? 0.68 : 0.88, token);
+          speakViaSynth(clean, "en-US", slow ? 0.78 : (isSentence ? 0.84 : 0.96), token);
         });
       });
       if (ok) return true;
@@ -403,13 +404,13 @@ window.AppSound = (function () {
     if (typeof Audio !== "undefined") {
       const ydUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
       const ok = playAudioSrc(ydUrl, rate, token, null, () => {
-        speakViaSynth(clean, "en-US", slow ? 0.68 : 0.88, token);
+        speakViaSynth(clean, "en-US", slow ? 0.78 : (isSentence ? 0.84 : 0.96), token);
       });
       if (ok) return true;
     }
 
     // 3. 最终兜底：浏览器原生 speechSynthesis
-    return speakViaSynth(clean, "en-US", slow ? 0.68 : 0.88, token);
+    return speakViaSynth(clean, "en-US", slow ? 0.78 : (isSentence ? 0.84 : 0.96), token);
   }
 
   let lastCnSpoken = "";

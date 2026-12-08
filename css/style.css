@@ -3949,6 +3949,389 @@ html, body {
   color: #1A1614;
 }
 
+/* =========================================================
+ * 悟空式极简首页引导条 + 专项工坊绘本点读金框卡 + 作文短句胶囊 + 绘本点读页
+ * ========================================================= */
+.home-hub-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--warm-paper);
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-hub-hint strong {
+  color: var(--trad-blue);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.seg-control.seg-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tb-entry-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0;
+  padding: 13px 14px;
+  background: var(--wash-yellow);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--trad-gold);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tb-entry-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tb-entry-seal {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--trad-blue);
+  color: #FFFDF8;
+  font-family: var(--font-title);
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.tb-entry-title {
+  font-family: var(--font-title);
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.tb-entry-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.tb-entry-cta {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  background: var(--ink);
+  color: var(--inverse);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* 作文短句灵感胶囊（大幅减字，带一键听读） */
+.writing-capsule-row {
+  display: flex;
+  align-items: stretch;
+  border: 1.5px solid var(--line-strong);
+  background: var(--panel);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.writing-capsule-row.selected {
+  border-color: var(--trad-red);
+  background: var(--wash-red);
+  box-shadow: 2px 2px 0 var(--trad-gold);
+}
+
+.writing-capsule-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.writing-capsule-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.writing-capsule-short {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.writing-capsule-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.writing-capsule-listen {
+  flex-shrink: 0;
+  padding: 0 12px;
+  border: none;
+  border-left: 1px dashed var(--line);
+  background: var(--warm-paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 可爱绘本点读课文 + 老师红笔笔记页面 */
+.tb-stage-card {
+  border: 1.5px solid var(--ink);
+  background: var(--panel);
+  box-shadow: 3px 3px 0 rgba(36, 30, 28, 0.12);
+  margin-bottom: 12px;
+}
+
+.tb-scene-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--warm-paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.tb-scene-photo,
+.tb-scene-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.tb-scene-overlay-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, transparent 0%, rgba(28, 22, 20, 0.72) 100%);
+  color: #FFFDF8;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tb-scene-badge {
+  font-family: var(--font-title);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.tb-scene-sub {
+  font-size: 12px;
+  opacity: 0.92;
+}
+
+.tb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  background: var(--warm-paper);
+}
+
+.tb-lines-tip {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.tb-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.tb-line-card {
+  border: 1.5px solid var(--line-strong);
+  background: var(--panel);
+  padding: 10px 12px;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.tb-line-card.is-playing {
+  border-color: var(--trad-blue);
+  background: var(--wash-blue);
+  box-shadow: 2px 2px 0 var(--trad-gold);
+}
+
+.tb-line-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.tb-speaker-tag {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  font-size: 12px;
+  font-weight: 900;
+  background: var(--wash-green);
+  color: var(--trad-green);
+  border: 1px solid var(--trad-green);
+}
+
+.tb-line-texts {
+  flex: 1;
+  min-width: 0;
+}
+
+.tb-line-en {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.tb-line-cn {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.tb-line-sound {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.tb-line-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--line);
+}
+
+.tb-note-toggle,
+.tb-slow-chip {
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--warm-paper);
+  color: var(--ink-soft);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+}
+
+.tb-note-toggle.active {
+  background: var(--wash-red);
+  color: var(--trad-red);
+  border-color: var(--trad-red);
+}
+
+.tb-teacher-note {
+  margin-top: 8px;
+  padding: 9px 11px;
+  background: var(--wash-red);
+  border-left: 3px solid var(--trad-red);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.tb-paper-lesson {
+  padding: 15px 14px;
+  background: var(--panel);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(36, 30, 28, 0.12);
+}
+
+.tb-paper-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 900;
+  background: var(--wash-red);
+  color: var(--trad-red);
+  margin-bottom: 6px;
+}
+
+.tb-paper-title {
+  margin: 0 0 12px;
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.tb-cn-verse-text {
+  font-family: var(--font-title);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.75;
+  color: var(--ink);
+  padding: 12px;
+  background: var(--warm-paper);
+  border: 1px solid var(--line);
+}
+
+.tb-math-example {
+  padding: 10px 12px;
+  background: var(--wash-yellow);
+  border: 1px solid var(--trad-gold);
+  font-size: 14.5px;
+  font-weight: 900;
+  color: var(--ink);
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+
+.tb-math-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tb-math-step-row {
+  padding: 8px 10px;
+  background: var(--warm-paper);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+:root[data-theme="dark"] .tb-entry-banner {
+  background: rgba(196, 154, 62, 0.24);
+  border-color: var(--line);
+}
+
+:root[data-theme="dark"] .tb-teacher-note {
+  background: rgba(201, 89, 101, 0.2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

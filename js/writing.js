@@ -30,6 +30,22 @@ window.AppWriting = (function () {
       .replace(/"/g, "&quot;");
   }
 
+  // 将长段落压缩为一句完整、干净的短句灵感胶囊（避免截出半截词）
+  function buildShortCardPreview(text) {
+    const clean = String(text || "").trim();
+    const m = clean.match(/^[^。！？!?]+[。！？!?]?/);
+    const firstFull = m ? m[0].trim() : clean;
+    if (firstFull.length >= 8 && firstFull.length <= 26) return firstFull;
+    const clauses = clean.split(/[，,；;]/).filter(Boolean);
+    let acc = "";
+    for (const c of clauses) {
+      if ((acc + c).length <= 22) acc += (acc ? "，" : "") + c;
+      else break;
+    }
+    if (acc.length >= 8) return acc + "…";
+    return clean.slice(0, 20) + (clean.length > 20 ? "…" : "");
+  }
+
   // 统计有效中文字与标点字数（去掉空白换行）
   function countChars(text) {
     return String(text || "").replace(/\s+/g, "").length;
@@ -65,7 +81,7 @@ window.AppWriting = (function () {
     window.AppUI.openModal(`
       <div style="text-align:center;">
         <div style="font-family:var(--font-title);font-size:19px;font-weight:900;color:var(--ink);margin-bottom:4px;">${escHtml(titleText)}</div>
-        <div style="font-size:13px;font-weight:800;color:var(--trad-red);margin-bottom:10px;">获得 +${starsEarned} 颗星星 ★</div>
+        <div style="font-size:13px;font-weight:800;color:var(--trad-red);margin-bottom:10px;">${starsEarned > 0 ? `获得 +${starsEarned} 颗星星 ★` : "今日星星已攒满 · 继续领贴纸盲盒！"}</div>
         ${newSticker ? `
           <div class="blindbox-reveal">
             <div style="font-size:12.5px;font-weight:800;color:var(--trad-red);">拆开盲盒！获得全新安静书手绘贴纸</div>
@@ -433,15 +449,24 @@ window.AppWriting = (function () {
         </div>
         <div class="wr-step-guide">${escHtml(curStep.guide)}</div>
 
-        <div class="wr-card-section-lbl">点选 1 张灵感积木卡（一点就填好，不怕憋不出字）：</div>
+        <div class="wr-card-section-lbl">点选 1 个短句灵感（点右侧 🔊 先听一听，选中后自动展开好段）：</div>
         <div class="writing-card-stack">
-          ${curStep.cards.map((cardText, cIdx) => `
-            <button class="writing-choice-card ${draftPickedCard[activeStep] === cIdx ? "selected" : ""}" data-pick-card="${cIdx}">
-              <span class="choice-index">${cIdx + 1}</span>
-              <span class="choice-text">${escHtml(cardText)}</span>
-              <span class="choice-len">+${countChars(cardText)}字</span>
-            </button>
-          `).join("")}
+          ${curStep.cards.map((cardText, cIdx) => {
+            const isPicked = draftPickedCard[activeStep] === cIdx;
+            const preview = buildShortCardPreview(cardText);
+            return `
+              <div class="writing-capsule-row ${isPicked ? "selected" : ""}">
+                <button type="button" class="writing-capsule-main" data-pick-card="${cIdx}">
+                  <span class="choice-index">${cIdx + 1}</span>
+                  <div class="writing-capsule-body">
+                    <div class="writing-capsule-short">${escHtml(preview)}</div>
+                    <div class="writing-capsule-meta">${isPicked ? "✓ 已展开到下方稿纸" : `点击展开成 ${countChars(cardText)} 字生动段落`}</div>
+                  </div>
+                </button>
+                <button type="button" class="writing-capsule-listen" data-listen-card="${cIdx}" aria-label="朗读这条灵感">🔊 听</button>
+              </div>
+            `;
+          }).join("")}
         </div>
 
         <div class="wr-goodwords-box">
@@ -764,6 +789,16 @@ window.AppWriting = (function () {
       };
     });
 
+    overlay.querySelectorAll("[data-listen-card]").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const cIdx = Number(btn.getAttribute("data-listen-card"));
+        const cardText = activePrompt.steps[activeStep].cards[cIdx];
+        const res = window.AppSound.speakChinese(cardText);
+        if (!res || !res.ok) window.AppUI.toast("当前浏览器暂不支持朗读");
+      };
+    });
+
     overlay.querySelectorAll("[data-pick-card]").forEach(btn => {
       btn.onclick = () => {
         const cIdx = Number(btn.getAttribute("data-pick-card"));
@@ -900,7 +935,12 @@ window.AppWriting = (function () {
         window.AppSound.playStamp();
         render();
         if (res.isNew) {
-          openStickerRevealModal("宣纸佳作已收入作文集！", res.earned, res.reward ? res.reward.newSticker : null);
+          const gotStars = res.reward && typeof res.reward.grantedStars === "number" ? res.reward.grantedStars : res.earned;
+          openStickerRevealModal(
+            gotStars > 0 ? "宣纸佳作已收入作文集！" : "宣纸佳作已收入作文集！（今日星星已攒满）",
+            gotStars,
+            res.reward ? res.reward.newSticker : null
+          );
         } else {
           window.AppUI.toast("作文修改已保存进作文集！");
         }

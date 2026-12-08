@@ -1042,13 +1042,15 @@ window.CognitiveLab = (function () {
   function renderDone(overlay) {
     const st = window.AppStore.getState();
     const res = active.rewardRes || {};
+    const actualStars = typeof res.grantedStars === "number" ? res.grantedStars : active.earnedStars;
     overlay.innerHTML = `
       <div class="game-container">
         <div class="game-question-card" style="margin-top:20px;text-align:center;">
           <h2 style="margin:6px 0;font-family:var(--font-title);font-size:22px;">${escHtml(st.childName)}深度闯关成功！</h2>
           <div style="font-size:14.5px;color:var(--muted);margin-bottom:10px;">
-            完成 ${active.items.length} 项深度探索 · 奖励 <strong>+${active.earnedStars} 颗星星 ★</strong>
+            完成 ${active.items.length} 项深度探索 · ${actualStars > 0 ? `奖励 <strong>+${actualStars} 颗星星 ★</strong>` : `<strong>今日星星已攒满（${res.earnedToday}/${res.cap} ★）</strong>`}
           </div>
+          ${res.capped ? `<div class="hint-box" style="text-align:center;margin-bottom:10px;">今天的小星星已经攒满啦，继续玩照样长本事和领贴纸，明天继续攒新星哦！</div>` : ""}
           ${res.newSticker ? `
             <div class="blindbox-reveal">
               <div style="font-size:13px;font-weight:800;color:var(--trad-red);">拆开盲盒！获得全新安静书手绘贴纸</div>

@@ -30,6 +30,7 @@ window.AppStore = (function () {
       startDate: todayStr(),
       stars: 0,
       totalStarsEarned: 0,
+      dailyStarCap: 18, // 每日最多可攒星星上限（防无限刷爆爸爸，家长看板可调）
       streakDays: 0,
       lastCheckinDate: "",
       // 每日 6 朵能量花瓣：数学2关 + 英语2关 + 语文2关（约 30 分钟）
@@ -108,9 +109,43 @@ window.AppStore = (function () {
   function getTodayLog() {
     const key = todayStr();
     if (!state.dailyLogs[key]) {
-      state.dailyLogs[key] = { math: 0, english: 0, chinese: 0, minutes: 0, completedBonus: false };
+      state.dailyLogs[key] = { math: 0, english: 0, chinese: 0, minutes: 0, starsEarnedToday: 0, completedBonus: false };
+    }
+    if (typeof state.dailyLogs[key].starsEarnedToday !== "number") {
+      state.dailyLogs[key].starsEarnedToday = 0;
     }
     return state.dailyLogs[key];
+  }
+
+  function getDailyStarQuota() {
+    const cap = Math.max(5, Number(state.dailyStarCap) || 18);
+    const log = getTodayLog();
+    const earned = log.starsEarnedToday || 0;
+    return { earned, cap, remaining: Math.max(0, cap - earned) };
+  }
+
+  function setDailyStarCap(newCap) {
+    state.dailyStarCap = Math.max(5, Math.min(50, Number(newCap) || 18));
+    save();
+    return state.dailyStarCap;
+  }
+
+  function grantStarsCapped(requested) {
+    const req = Math.max(0, Number(requested) || 0);
+    const quota = getDailyStarQuota();
+    const granted = Math.min(req, quota.remaining);
+    const log = getTodayLog();
+    if (granted > 0) {
+      state.stars += granted;
+      state.totalStarsEarned += granted;
+      log.starsEarnedToday = (log.starsEarnedToday || 0) + granted;
+    }
+    return {
+      granted,
+      capped: granted < req,
+      earnedToday: log.starsEarnedToday || 0,
+      cap: quota.cap
+    };
   }
 
   function getDayNumber() {
@@ -140,15 +175,15 @@ window.AppStore = (function () {
     const log = getTodayLog();
     log[subject] = (log[subject] || 0) + 1;
     log.minutes = (log.minutes || 0) + (minutesSpent || 4);
-    state.stars += earnedStars;
-    state.totalStarsEarned += earnedStars;
+    const starRes = grantStarsCapped(earnedStars);
 
     // 检查今日 6 朵花瓣是否全亮（数>=2 && 英>=2 && 语>=2）
     let bonusTriggered = false;
+    let bonusGranted = 0;
     if (!log.completedBonus && log.math >= 2 && log.english >= 2 && log.chinese >= 2) {
       log.completedBonus = true;
-      state.stars += 5;
-      state.totalStarsEarned += 5;
+      const bRes = grantStarsCapped(4);
+      bonusGranted = bRes.granted;
       bonusTriggered = true;
     }
 
@@ -174,7 +209,16 @@ window.AppStore = (function () {
     }
 
     save();
-    return { bonusTriggered, newSticker };
+    const afterQuota = getDailyStarQuota();
+    return {
+      bonusTriggered,
+      bonusGranted,
+      newSticker,
+      grantedStars: starRes.granted,
+      capped: starRes.capped,
+      earnedToday: afterQuota.earned,
+      cap: afterQuota.cap
+    };
   }
 
   // 记录九九乘法口诀熟练度（自动归类红/黄/绿）
@@ -383,8 +427,7 @@ window.AppStore = (function () {
     }
     list.push(bubbleId);
     state.bubbleRewards[key] = list;
-    state.stars += 2;
-    state.totalStarsEarned += 2;
+    const starRes = grantStarsCapped(2);
     // 同步拆开 1 张未拥有的安静书矢量手绘贴纸
     const locked = (window.APP_DATA.stickers || []).filter(s => !state.unlockedStickers[s.id]);
     let newSticker = null;
@@ -393,7 +436,7 @@ window.AppStore = (function () {
       state.unlockedStickers[newSticker.id] = true;
     }
     save();
-    return { rewarded: true, stars: 2, countToday: list.length, newSticker };
+    return { rewarded: true, stars: starRes.granted, capped: starRes.capped, countToday: list.length, newSticker };
   }
 
   function getRecentKeys(bucket) {
@@ -466,6 +509,9 @@ window.AppStore = (function () {
     save,
     resetAll,
     getTodayLog,
+    getDailyStarQuota,
+    setDailyStarCap,
+    grantStarsCapped,
     getDayNumber,
     getCurrentPlanWeek,
     addStars,

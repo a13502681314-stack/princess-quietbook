@@ -1983,13 +1983,14 @@ window.AppGames = (function () {
     const st = window.AppStore.getState();
 
     if (g.singlePractice) {
-      window.AppStore.addStars(1);
+      const spRes = window.AppStore.grantStarsCapped ? window.AppStore.grantStarsCapped(1) : { granted: 1, capped: false };
+      window.AppStore.save();
       overlay.innerHTML = `
         <div class="game-container">
           <div class="game-question-card" style="margin-top:40px;">
             <div style="font-size:48px;">🌈</div>
             <h2 style="margin:8px 0;">攻克这句口诀啦！</h2>
-            <p style="color:var(--text-muted);font-size:14px;">送给${escHtml(st.childName)} +1 颗星星 ⭐</p>
+            <p style="color:var(--text-muted);font-size:14px;">${spRes.granted > 0 ? `送给${escHtml(st.childName)} +${spRes.granted} 颗星星 ⭐` : "今日星星已攒满，这句口诀已经牢牢记住啦！"}</p>
             <button class="btn btn-peach btn-block" id="btn-finish-done">回到首页</button>
           </div>
         </div>
@@ -2006,6 +2007,7 @@ window.AppGames = (function () {
     const perfect = g.firstTryCorrect === g.questions.length;
     const earned = perfect ? 3 : 2;
     const res = window.AppStore.recordRoundComplete(g.subject, earned, 4);
+    const actualStars = typeof res.grantedStars === "number" ? res.grantedStars : earned;
 
     overlay.innerHTML = `
       <div class="game-container">
@@ -2013,11 +2015,15 @@ window.AppGames = (function () {
           <div style="font-size:52px;">${perfect ? "👑" : "🎉"}</div>
           <h2 style="margin:6px 0;">${escHtml(st.childName)}闯关成功！</h2>
           <div style="font-size:14px;color:var(--text-muted);margin-bottom:10px;">
-            一次答对 ${g.firstTryCorrect} / ${g.questions.length} 题 · 获得 <strong>+${earned} 颗星星 ⭐</strong>
+            一次答对 ${g.firstTryCorrect} / ${g.questions.length} 题 · ${actualStars > 0 ? `获得 <strong>+${actualStars} 颗星星 ★</strong>` : `<strong>今日星星已攒满（${res.earnedToday}/${res.cap} ★）</strong>`}
           </div>
+          ${res.capped ? `
+            <div class="hint-box" style="text-align:center;margin-bottom:10px;">
+              ✨ 今天的小星星已经全部攒满（${res.earnedToday}/${res.cap} ★）！继续练习还能领贴纸长本事，明天再来攒新星星哦。
+            </div>` : ""}
           ${res.bonusTriggered ? `
             <div class="hint-box good" style="text-align:center;margin-bottom:10px;">
-              🌸 今日 6 朵三科能量花瓣全部点亮！额外奖励 <strong>+5 颗满星大礼包 ⭐</strong>，现在就能去换「小奶茶」啦！
+              🌸 今日 6 朵三科能量花瓣全部点亮！${res.bonusGranted > 0 ? `额外奖励 <strong>+${res.bonusGranted} 颗满星礼包 ★</strong>！` : "今日满星打卡达成！"}
             </div>` : ""}
           ${res.newSticker ? `
             <div class="blindbox-reveal">
