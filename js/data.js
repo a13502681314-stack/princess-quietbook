@@ -259,7 +259,7 @@ window.APP_DATA = {
     { id: "cp7", unit: 7, sentence: "欲把西湖比西子，淡妆浓【抹】总相宜。", char: "抹", answer: "mǒ", options: ["mǒ", "mā"], hint: "涂抹、浓抹读 mǒ；抹布读 mā" },
     { id: "cp8", unit: 7, sentence: "王维写的古诗《鹿【柴】》非常幽静。", char: "柴", answer: "zhài", options: ["zhài", "chái"], hint: "课本注释：鹿柴的“柴”同“寨”，读 zhài！" },
     { id: "cp9", unit: 8, sentence: "白求恩【大】夫在手术台旁坚持战斗。", char: "大", answer: "dài", options: ["dài", "dà"], hint: "大夫（医生）读 dài；大小读 dà" },
-    { id: "cp10", unit: 8, sentence: "司马光持石击瓮破之，水迸，儿得活，一儿足跌【没】水中。", char: "没", answer: "mò", options: ["mò", "méi"], hint: "淹没在水中读 mò；没有读 méi" }
+    { id: "cp10", unit: 8, sentence: "群儿戏于庭，一儿登瓮，足跌【没】水中。", char: "没", answer: "mò", options: ["mò", "méi"], hint: "淹没在水中读 mò；没有读 méi" }
   ],
 
   // 语文古诗与日积月累（全 8 单元真题）

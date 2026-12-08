@@ -21,6 +21,15 @@ window.CognitiveLab = (function () {
       .replace(/"/g, "&quot;");
   }
 
+  // 答错的选项置灰锁定，不能反复点同一个错项
+  function wrongAttr(it, key) {
+    return it._wrong && it._wrong.includes(key) ? 'disabled data-elim="1"' : "";
+  }
+  function markWrongItem(it, key) {
+    if (!it._wrong) it._wrong = [];
+    if (!it._wrong.includes(key)) it._wrong.push(key);
+  }
+
   function shuffle(arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -218,6 +227,61 @@ window.CognitiveLab = (function () {
         "因为站得离茶壶越远方向就会反过来"
       ],
       misconception: "相对位置观察物体时未做左右方向反转"
+    },
+    {
+      id: "t2_c6", subject: "chinese", unit: 4, tag: "语文·口字旁归类",
+      q: "「咬、嚼、咽、啃」和「叫、喊、吵、唤」都带口字旁，哪一组表示「吃东西的动作」？",
+      t1Answer: "咬、嚼、咽、啃",
+      t1Options: ["咬、嚼、咽、啃", "叫、喊、吵、唤", "两组全都是吃东西", "两组都表示声音"],
+      t2Prompt: "课本语文园地里，口字旁的字按意思可以怎么分？",
+      t2Answer: "口字旁汉字可以按作用归类：咬嚼咽啃跟“吃”有关，叫喊吵唤跟“发声”有关",
+      t2Options: [
+        "口字旁汉字可以按作用归类：咬嚼咽啃跟“吃”有关，叫喊吵唤跟“发声”有关",
+        "只要带口字旁的字，全都只跟吃饭有关",
+        "带口字旁的字笔画越多就越表示吃东西",
+        "这两组只是随机拼在一起，没有规律"
+      ],
+      misconception: "未掌握语文园地口字旁汉字按词义归类的规律"
+    },
+    {
+      id: "t2_c7", subject: "chinese", unit: 4, tag: "语文·对话标点",
+      q: "「“不要紧，”小公鸡说道，“第一次能这样就很不错了。”」为什么“小公鸡说道”后面用逗号而不是冒号？",
+      t1Answer: "因为提示语在两段话的中间，前面和后面都是小公鸡说的话",
+      t1Options: [
+        "因为提示语在两段话的中间，前面和后面都是小公鸡说的话",
+        "因为小公鸡说话声音很小，不能用冒号",
+        "因为句子太长了，冒号只能用在短句里",
+        "这里其实是印错了，应该改成冒号"
+      ],
+      t2Prompt: "请总结引号提示语标点的黄金规律：",
+      t2Answer: "提示语在前用冒号，提示语在中间用逗号，提示语在最后用句号",
+      t2Options: [
+        "提示语在前用冒号，提示语在中间用逗号，提示语在最后用句号",
+        "不管提示语在哪儿，后面统统加冒号",
+        "提示语在中间要用句号把话断开",
+        "对话句子里根本不需要看提示语位置"
+      ],
+      misconception: "对话提示语在中间或末尾时仍误用冒号"
+    },
+    {
+      id: "t2_c8", subject: "chinese", unit: 3, tag: "语文·阅读预测",
+      q: "读童话《总也倒不了的老屋》时，哪种「预测」方法才符合课本教的阅读策略？",
+      t1Answer: "结合题目、插图、前文老屋每次都帮忙的规律，顺着线索猜测下面会发生什么",
+      t1Options: [
+        "结合题目、插图、前文老屋每次都帮忙的规律，顺着线索猜测下面会发生什么",
+        "完全不看前文，想到什么外星人就随便编什么",
+        "必须猜得和作者一字不差，猜不一样就是读错了",
+        "先把最后一页翻开偷看结局，再回来装作猜对"
+      ],
+      t2Prompt: "为什么这样的预测才是真正有用的阅读本领？",
+      t2Answer: "预测必须有依据（题目、插图、前文线索或生活经验），即使和原文不同，也能帮我们读得更投入",
+      t2Options: [
+        "预测必须有依据（题目、插图、前文线索或生活经验），即使和原文不同，也能帮我们读得更投入",
+        "因为猜错了老师就会扣分，所以不能随便猜",
+        "因为只有看插图才算预测，读文字不算",
+        "因为每篇童话的结局都一模一样，背下来就行"
+      ],
+      misconception: "把阅读预测误解为无依据瞎猜或必须猜中标准答案"
     }
   ];
 
@@ -300,7 +364,7 @@ window.CognitiveLab = (function () {
         unit: 7,
         tag: "coin_zero_jiao",
         title: `小数钱盘 · 亲手凑出 ${str} 元`,
-        prompt: `${g.unitWord}${g.name}标价「${str} 元」（${y} 元 ${f} 分）。点击下面钱币放进收银盘，亲眼看看为什么「角」这一位是 0！`,
+        prompt: `${g.unitWord}${g.name}标价「${str} 元」。想一想：小数点后第一位、第二位分别代表几角、几分？把对应的硬币放进收银盘！`,
         targetYuan: y,
         targetJiao: 0,
         targetFen: f,
@@ -357,11 +421,12 @@ window.CognitiveLab = (function () {
     return pool;
   }
 
-  function buildMathSimSession() {
+  function buildMathSimSession(maxUnit) {
     const dotPool = buildDotArrayPool();
-    const coinPool = buildDecimalCoinPool();
+    const allowDecimal = !maxUnit || maxUnit >= 7;
+    const dotNeed = allowDecimal ? 2 : 4;
     const pickedDots = window.LearningEngine && window.LearningEngine.pickSmartQuestions
-      ? window.LearningEngine.pickSmartQuestions(dotPool, 2, {
+      ? window.LearningEngine.pickSmartQuestions(dotPool, dotNeed, {
           bucket: "cog_sim_dot",
           keyFn: x => x.id,
           fsrsKeyFn: x => `mul:${Math.min(x.targetRows, x.targetCols)}x${Math.max(x.targetRows, x.targetCols)}`,
@@ -369,21 +434,27 @@ window.CognitiveLab = (function () {
           extraPriorityFn: x => x.isWeak,
           dueRatio: 0.5
         })
-      : shuffle(dotPool).slice(0, 2);
+      : shuffle(dotPool).slice(0, dotNeed);
 
-    const pickedCoins = window.LearningEngine && window.LearningEngine.pickSmartQuestions
-      ? window.LearningEngine.pickSmartQuestions(coinPool, 2, {
-          bucket: "cog_sim_coin",
-          keyFn: x => x.id,
-          topicFn: x => x.tag,
-          dueRatio: 0
-        })
-      : shuffle(coinPool).slice(0, 2);
+    let mixed;
+    if (!allowDecimal) {
+      mixed = pickedDots;
+    } else {
+      const coinPool = buildDecimalCoinPool();
+      const pickedCoins = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+        ? window.LearningEngine.pickSmartQuestions(coinPool, 2, {
+            bucket: "cog_sim_coin",
+            keyFn: x => x.id,
+            topicFn: x => x.tag,
+            dueRatio: 0
+          })
+        : shuffle(coinPool).slice(0, 2);
 
-    // 交替穿插点子阵与小数钱盘，并随机决定哪种先开场
-    const mixed = Math.random() < 0.5
-      ? [pickedDots[0], pickedCoins[0], pickedDots[1], pickedCoins[1]]
-      : [pickedCoins[0], pickedDots[0], pickedCoins[1], pickedDots[1]];
+      // 交替穿插点子阵与小数钱盘，并随机决定哪种先开场
+      mixed = Math.random() < 0.5
+        ? [pickedDots[0], pickedCoins[0], pickedDots[1], pickedCoins[1]]
+        : [pickedCoins[0], pickedDots[0], pickedCoins[1], pickedDots[1]];
+    }
 
     return mixed.filter(Boolean).map(t => ({
       ...t,
@@ -617,6 +688,75 @@ window.CognitiveLab = (function () {
       ]
     },
     {
+      id: "ed9", subject: "chinese", unit: 4, title: "马虎小熊的对话标点",
+      intro: "小熊在日记里写了一句人物对话：「“这朵桂花真香呀！”小熊开心地说：」请小老师抓虫！",
+      steps: [
+        "① 前半句说话内容用双引号括起来：「“这朵桂花真香呀！”」",
+        "② 后面写上提示语：「小熊开心地说」",
+        "③ 小熊在最后顺手点了一个冒号：「：」"
+      ],
+      bugStepIdx: 2,
+      causePrompt: "第 ③ 步的冒号为什么放错了地方？",
+      causeAnswer: "提示语在句子最后面，话已经说完了，后面必须用句号，不能再用冒号",
+      causeOptions: [
+        "提示语在句子最后面，话已经说完了，后面必须用句号，不能再用冒号",
+        "感叹号不能放在双引号里面",
+        "应该把「小熊开心地说」也放进双引号里"
+      ],
+      fixAnswer: "把最后的冒号「：」改成句号「。」",
+      fixOptions: [
+        "把最后的冒号「：」改成句号「。」",
+        "把最后的冒号「：」改成逗号「，」",
+        "把前面的感叹号「！」删掉"
+      ]
+    },
+    {
+      id: "ed10", subject: "chinese", unit: 6, title: "马虎小熊写中心句跑题",
+      intro: "小熊围绕中心句「公园里的菊花真好看呀！」写了一段话，却混进了一句跑题的话！快揪出来！",
+      steps: [
+        "① 中心句：「公园里的菊花真好看呀！」",
+        "② 写样子：「有的黄澄澄像太阳，有的紫红紫红像绒球。」",
+        "③ 接着写：「我在公园门口买了一根甜滋滋的烤肠。」"
+      ],
+      bugStepIdx: 2,
+      causePrompt: "第 ③ 步为什么让这段话“跑偏”了？",
+      causeAnswer: "中心句说的是“菊花真好看”，后面每句都该写菊花，买烤肠和菊花无关",
+      causeOptions: [
+        "中心句说的是“菊花真好看”，后面每句都该写菊花，买烤肠和菊花无关",
+        "因为烤肠不是甜的，是咸的",
+        "因为一段话只能写两句话，不能写三句"
+      ],
+      fixAnswer: "删掉买烤肠，改成描写菊花的花瓣或香气（如：微风一吹，菊花还飘来淡淡清香）",
+      fixOptions: [
+        "删掉买烤肠，改成描写菊花的花瓣或香气（如：微风一吹，菊花还飘来淡淡清香）",
+        "把第 ① 句菊花删掉，整段改写烤肠",
+        "把「甜滋滋」改成「香喷喷」就通顺了"
+      ]
+    },
+    {
+      id: "ed11", subject: "chinese", unit: 7, title: "马虎小熊的「的 / 得」混用",
+      intro: "小熊写了两句带程度描写的句子，把“得”字全写错啦！快帮它检查！",
+      steps: [
+        "① 写景色：「清清的湖水像一面镜子。」",
+        "② 写跑步：「小鹿跑的像阵风，妈妈累的直喘气。」",
+        "③ 结尾写：「大自然真是一本读不完的大书！」"
+      ],
+      bugStepIdx: 1,
+      causePrompt: "第 ② 步里「跑的」「累的」错在哪条语文规律上？",
+      causeAnswer: "动词或形容词后面补充说明“怎么样/什么程度”，要用双人旁「得」（跑得、累得）",
+      causeOptions: [
+        "动词或形容词后面补充说明“怎么样/什么程度”，要用双人旁「得」（跑得、累得）",
+        "所有句子里都不能出现白勺「的」，全要写「得」",
+        "应该把「的」改成土也「地」"
+      ],
+      fixAnswer: "把「跑的」「累的」改成双人旁「得」：跑得像阵风、累得直喘气",
+      fixOptions: [
+        "把「跑的」「累的」改成双人旁「得」：跑得像阵风、累得直喘气",
+        "把第 ① 句「清清的湖水」改成「清清得湖水」",
+        "把「像阵风」直接删掉"
+      ]
+    },
+    {
       id: "ed8", subject: "math", unit: 3, title: "马虎小熊的退位减法",
       intro: "小熊算「402 - 158」，算出结果 354！请小老师抓出第一步漏洞！",
       steps: [
@@ -661,23 +801,31 @@ window.CognitiveLab = (function () {
     if (onDoneCallback) onDoneCallback(gotoTab || null);
   }
 
-  function start(kind, onDone) {
+  // opts: { subject?: "math" | "chinese", maxUnit?: number }
+  function start(kind, onDone, opts) {
     onDoneCallback = onDone || function () {};
+    const wantSubject = opts && opts.subject ? opts.subject : "";
+    const maxUnit = opts && opts.maxUnit ? Number(opts.maxUnit) : 0;
     let title = "";
     let subject = "math";
     let items = [];
 
     if (kind === "two_tier") {
-      title = "二阶原理诊断 · 破除假掌握";
-      subject = "math";
+      title = `二阶原理诊断 · 破除假掌握${wantSubject === "chinese" ? "（语文）" : wantSubject === "math" ? "（数学）" : ""}`;
+      subject = wantSubject || "math";
+      let t2Pool = wantSubject ? TWO_TIER_ITEMS.filter(x => x.subject === wantSubject) : TWO_TIER_ITEMS;
+      if (maxUnit > 0) {
+        const sub = t2Pool.filter(x => !x.unit || x.unit <= maxUnit);
+        if (sub.length >= 2) t2Pool = sub;
+      }
       const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
-        ? window.LearningEngine.pickSmartQuestions(TWO_TIER_ITEMS, 4, {
-            bucket: "cog_two_tier",
+        ? window.LearningEngine.pickSmartQuestions(t2Pool, 4, {
+            bucket: wantSubject ? `cog_two_tier_${wantSubject}` : "cog_two_tier",
             keyFn: x => `t2:${x.id}`,
             topicFn: x => `${x.subject}:${x.tag}`,
             dueRatio: 0.35
           })
-        : shuffle(TWO_TIER_ITEMS).slice(0, 4);
+        : shuffle(t2Pool).slice(0, 4);
       items = picked.map(x => ({
         ...x,
         stage: 1,
@@ -688,18 +836,23 @@ window.CognitiveLab = (function () {
     } else if (kind === "math_sim") {
       title = "数学直觉微仿真沙盒";
       subject = "math";
-      items = buildMathSimSession();
+      items = buildMathSimSession(maxUnit);
     } else if (kind === "parsons") {
       title = "帕森斯段落排排站 · 踢掉流水账";
       subject = "chinese";
+      let parPool = PARSONS_ITEMS;
+      if (maxUnit > 0) {
+        const sub = PARSONS_ITEMS.filter(x => !x.unit || x.unit <= maxUnit);
+        if (sub.length >= 2) parPool = sub;
+      }
       const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
-        ? window.LearningEngine.pickSmartQuestions(PARSONS_ITEMS, 3, {
+        ? window.LearningEngine.pickSmartQuestions(parPool, 3, {
             bucket: "cog_parsons",
             keyFn: x => `par:${x.id}`,
             topicFn: x => `u${x.unit}`,
             dueRatio: 0.3
           })
-        : shuffle(PARSONS_ITEMS).slice(0, 3);
+        : shuffle(parPool).slice(0, 3);
       items = picked.map(p => {
         const blocks = shuffle([
           ...p.correctOrder.map((txt, idx) => ({ id: "b" + idx, text: txt, correctIdx: idx, isDistractor: false })),
@@ -713,16 +866,21 @@ window.CognitiveLab = (function () {
         };
       });
     } else if (kind === "error_detective") {
-      title = "马虎小熊错例侦探";
-      subject = "chinese";
+      title = `马虎小熊错例侦探${wantSubject === "math" ? "（数学）" : wantSubject === "chinese" ? "（语文）" : ""}`;
+      subject = wantSubject || "chinese";
+      let edPool = wantSubject ? ERROR_CASES.filter(x => x.subject === wantSubject) : ERROR_CASES;
+      if (maxUnit > 0) {
+        const sub = edPool.filter(x => !x.unit || x.unit <= maxUnit);
+        if (sub.length >= 2) edPool = sub;
+      }
       const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
-        ? window.LearningEngine.pickSmartQuestions(ERROR_CASES, 4, {
-            bucket: "cog_error_detective",
+        ? window.LearningEngine.pickSmartQuestions(edPool, 4, {
+            bucket: wantSubject ? `cog_error_detective_${wantSubject}` : "cog_error_detective",
             keyFn: x => `ed:${x.id}`,
             topicFn: x => `${x.subject}:${x.title}`,
             dueRatio: 0.35
           })
-        : shuffle(ERROR_CASES).slice(0, 4);
+        : shuffle(edPool).slice(0, 4);
       items = picked.map(c => ({
         ...c,
         stage: 1, // 1=找错步, 2=选病因, 3=帮修正
@@ -767,22 +925,27 @@ window.CognitiveLab = (function () {
     }, 2650);
   }
 
+  // 答对后不再 950ms 自动跳走：「发现」讲解是本实验室最有价值的部分，读完由孩子自己点「下一项」
   function advanceItem() {
-    active.locked = true;
-    setTimeout(() => {
-      if (!active) return;
-      active.index += 1;
-      active.hadWrong = false;
-      active.hintText = "";
-      active.hintGood = false;
-      active.locked = false;
-      active.showAt = Date.now();
-      active.rapidStreak = 0;
-      if (active.index >= active.items.length) {
-        active.phase = "anchor";
-      }
-      render();
-    }, 950);
+    active.awaitNext = true;
+    render();
+  }
+
+  function goNextItem() {
+    if (!active) return;
+    window.AppSound.stopSpeech();
+    active.index += 1;
+    active.hadWrong = false;
+    active.hintText = "";
+    active.hintGood = false;
+    active.awaitNext = false;
+    active.locked = false;
+    active.showAt = Date.now();
+    active.rapidStreak = 0;
+    if (active.index >= active.items.length) {
+      active.phase = "anchor";
+    }
+    render();
   }
 
   function render() {
@@ -814,13 +977,13 @@ window.CognitiveLab = (function () {
           <div class="q-text q-gb-body">${escHtml(it.q)}</div>
           <div class="cog-sub-note">第 1 阶：先选出你的结论（答对后再验证背后原理，告别蒙对！）</div>
           <div class="options-grid one-col ${isPaused ? "is-metacog-locked" : ""}">
-            ${it.t1Options.map(o => `<button class="option-btn option-gb" data-cog="t2-step1" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+            ${it.t1Options.map(o => `<button class="option-btn option-gb ${wrongAttr(it, "a:" + o) ? "wrong is-eliminated" : ""}" ${wrongAttr(it, "a:" + o)} data-cog="t2-step1" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
           </div>
         ` : `
           <div class="cog-verified-bar">✓ 第 1 阶结论已选对：<strong>${escHtml(it.t1Answer)}</strong></div>
           <div class="q-text q-gb-body" style="margin-top:8px;">${escHtml(it.t2Prompt)}</div>
           <div class="options-grid one-col ${isPaused ? "is-metacog-locked" : ""}">
-            ${it.t2Options.map(o => `<button class="option-btn option-gb" style="font-size:16px;text-align:left;" data-cog="t2-step2" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+            ${it.t2Options.map(o => `<button class="option-btn option-gb ${wrongAttr(it, "b:" + o) ? "wrong is-eliminated" : ""}" ${wrongAttr(it, "b:" + o)} style="font-size:16px;text-align:left;" data-cog="t2-step2" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
           </div>
         `}
       `;
@@ -847,11 +1010,27 @@ window.CognitiveLab = (function () {
           <div class="q-text q-gb-body" style="font-size:17px;">${escHtml(it.prompt)}</div>
           <div class="sim-stage-box">
             <div class="sim-live-readout">
-              <span>当前点子阵：<strong>${it.rows} 行 × ${it.cols} 列 = ${total} 颗</strong></span>
-              ${it.splitOn && rightCols > 0 ? `<span class="sim-split-eq">= ${it.rows}×${splitCol}(${it.rows * splitCol}) + ${it.rows}×${rightCols}(${it.rows * rightCols})</span>` : ""}
+              <span>当前点子阵：<strong>${it.rows} 行 × ${it.cols} 列${it.solvedTotal ? ` = ${total} 颗` : ""}</strong></span>
+              ${it.splitOn && rightCols > 0 ? `<span class="sim-split-eq">= ${it.rows}×${splitCol} + ${it.rows}×${rightCols}${it.solvedTotal ? `（${it.rows * splitCol} + ${it.rows * rightCols}）` : ""}</span>` : ""}
             </div>
             <div class="sim-dot-canvas">${gridHtml}</div>
           </div>
+          ${it.askTotal ? (() => {
+            const target = it.targetRows * it.targetCols;
+            const digits = String(target).length;
+            const ready = digits >= 2 && (it.totalInput || "").length === digits;
+            return `
+          <div class="cog-sub-note" style="margin:10px 0 6px;"><strong>摆对啦！</strong>现在自己算一算：一共有多少颗星？${it.needSplit ? "（可以先算左边一块，再算右边一块，最后合起来）" : ""}</div>
+          <div class="q-big-expr" style="font-size:30px;">${it.targetRows} × ${it.targetCols} = <span class="mul-input-box ${it.totalInput ? "has-val" : ""}">${it.totalInput ? escHtml(it.totalInput) : "?"}</span></div>
+          <div class="numpad">
+            ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="num-key" data-cog="sim-total-digit" data-val="${n}">${n}</button>`).join("")}
+          </div>
+          <div class="numpad-actions">
+            <button class="btn btn-soft btn-sm" data-cog="sim-total-clear">⌫ 清除重按</button>
+            ${digits >= 2 ? `<button class="btn btn-primary btn-sm" data-cog="sim-total-submit" ${ready ? "" : "disabled"}>✓ 确定提交</button>` : ""}
+          </div>
+          `;
+          })() : `
           <div class="sim-controls-grid">
             <div class="sim-ctrl-group">
               <span class="sim-ctrl-lbl">行数：${it.rows}</span>
@@ -871,8 +1050,9 @@ window.CognitiveLab = (function () {
           <div class="sim-action-bar">
             <button class="btn btn-soft" data-cog="sim-split">${it.splitOn ? "收起拆分" : "✂️ 拆分线"}</button>
             <button class="btn btn-soft" data-cog="sim-reset">重置</button>
-            <button class="btn btn-primary" data-cog="sim-submit">确认发现</button>
+            <button class="btn btn-primary" data-cog="sim-submit">摆好了 ✓</button>
           </div>
+          `}
         `;
       } else {
         const valStr = `${it.yuan}.${it.jiao}${it.fen}`;
@@ -963,7 +1143,7 @@ window.CognitiveLab = (function () {
           ${it.steps.map((s, idx) => {
             const isFound = it.stage > 1 && idx === it.bugStepIdx;
             return `
-              <button class="ed-step-row ${isFound ? "is-bug-found" : ""} ${it.stage === 1 ? "is-clickable" : ""}" data-cog="ed-pick-step" data-idx="${idx}" ${it.stage > 1 ? "disabled" : ""}>
+              <button class="ed-step-row ${isFound ? "is-bug-found" : ""} ${it.stage === 1 && !wrongAttr(it, "s:" + idx) ? "is-clickable" : ""}" data-cog="ed-pick-step" data-idx="${idx}" ${it.stage > 1 || wrongAttr(it, "s:" + idx) ? "disabled" : ""}>
                 <span>${escHtml(s)}</span>
                 ${isFound ? `<span class="state-stamp current">病灶已揪出</span>` : it.stage === 1 ? `<span class="ed-tap-hint">点这里抓虫</span>` : ""}
               </button>
@@ -973,13 +1153,13 @@ window.CognitiveLab = (function () {
         ${it.stage === 2 ? `
           <div class="cog-sub-note" style="margin:10px 0 8px;"><strong>第 2 步 · 诊断病因：</strong>${escHtml(it.causePrompt)}</div>
           <div class="options-grid one-col">
-            ${it.causeOptions.map(o => `<button class="option-btn option-gb" style="font-size:16px;text-align:left;" data-cog="ed-pick-cause" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+            ${it.causeOptions.map(o => `<button class="option-btn option-gb ${wrongAttr(it, "c:" + o) ? "wrong is-eliminated" : ""}" ${wrongAttr(it, "c:" + o)} style="font-size:16px;text-align:left;" data-cog="ed-pick-cause" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
           </div>
         ` : ""}
         ${it.stage === 3 ? `
           <div class="cog-verified-bar">✓ 诊断准确！现在第 3 步：帮小熊写出正确的改法！</div>
           <div class="options-grid one-col" style="margin-top:8px;">
-            ${it.fixOptions.map(o => `<button class="option-btn option-gb" style="font-size:16px;text-align:left;" data-cog="ed-pick-fix" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+            ${it.fixOptions.map(o => `<button class="option-btn option-gb ${wrongAttr(it, "f:" + o) ? "wrong is-eliminated" : ""}" ${wrongAttr(it, "f:" + o)} style="font-size:16px;text-align:left;" data-cog="ed-pick-fix" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
           </div>
         ` : ""}
       `;
@@ -993,9 +1173,10 @@ window.CognitiveLab = (function () {
           <div style="font-size:13px;font-weight:800;color:var(--muted);min-width:44px;text-align:right;">${active.index + 1}/${active.items.length}</div>
         </div>
         <div style="font-size:14px;font-weight:800;color:var(--muted);margin-bottom:8px;text-align:center;">${escHtml(active.title)}</div>
-        <div class="game-question-card">
+        <div class="game-question-card ${active.awaitNext ? "is-answered" : ""}">
           ${bodyHtml}
-          ${active.hintText ? `<div class="hint-box ${active.hintGood ? "good" : ""}">${escHtml(active.hintText)}</div>` : ""}
+          ${active.hintText ? `<div class="hint-box ${active.hintGood ? "good" : ""}" role="status">${escHtml(active.hintText)}</div>` : ""}
+          ${active.awaitNext ? `<button class="btn btn-primary btn-block" data-cog="lab-next" style="margin-top:12px;">${active.index >= active.items.length - 1 ? "看懂啦，完成探索 →" : "看懂啦，下一项 →"}</button>` : ""}
         </div>
       </div>
     `;
@@ -1029,11 +1210,16 @@ window.CognitiveLab = (function () {
       </div>
     `;
     overlay.querySelector("#cog-anchor-ok").onclick = () => {
+      if (active.phase !== "anchor") return; // 防连点重复结算
       window.AppSound.playCelebrate();
-      const perfect = active.firstTry >= active.items.length;
-      active.earnedStars = perfect ? 4 : 3;
+      const total = active.items.length;
+      active.earnedStars = window.AppStore.starsForAccuracy(active.firstTry, total);
       window.AppStore.recordLabStat(active.kind);
-      active.rewardRes = window.AppStore.recordRoundComplete(active.subject, active.earnedStars, 5);
+      active.rewardRes = window.AppStore.recordRoundComplete(active.subject, active.earnedStars, 5, {
+        firstTry: active.firstTry,
+        total,
+        allowSticker: total ? active.firstTry / total >= 0.6 : false
+      });
       active.phase = "done";
       render();
     };
@@ -1048,7 +1234,7 @@ window.CognitiveLab = (function () {
         <div class="game-question-card" style="margin-top:20px;text-align:center;">
           <h2 style="margin:6px 0;font-family:var(--font-title);font-size:22px;">${escHtml(st.childName)}深度闯关成功！</h2>
           <div style="font-size:14.5px;color:var(--muted);margin-bottom:10px;">
-            完成 ${active.items.length} 项深度探索 · ${actualStars > 0 ? `奖励 <strong>+${actualStars} 颗星星 ★</strong>` : `<strong>今日星星已攒满（${res.earnedToday}/${res.cap} ★）</strong>`}
+            一次做对 ${active.firstTry} / ${active.items.length} 项 · ${actualStars > 0 ? `奖励 <strong>+${actualStars} 颗星星 ★</strong>` : `<strong>今日星星已攒满（${res.earnedToday}/${res.cap} ★）</strong>`}
           </div>
           ${res.capped ? `<div class="hint-box" style="text-align:center;margin-bottom:10px;">今天的小星星已经攒满啦，继续玩照样长本事和领贴纸，明天继续攒新星哦！</div>` : ""}
           ${res.newSticker ? `
@@ -1057,7 +1243,9 @@ window.CognitiveLab = (function () {
               ${res.newSticker.svg}
               <div style="font-size:16px;font-weight:900;">「${escHtml(res.newSticker.name)}」</div>
             </div>
-          ` : `<div class="hint-box good" style="text-align:center;">全部 28 张安静书贴纸已集齐！</div>`}
+          ` : res.stickerWithheld
+            ? `<div class="hint-box" style="text-align:center;">🎁 一次做对 6 成以上才能拆贴纸盲盒，下次慢慢想、仔细读！</div>`
+            : `<div class="hint-box good" style="text-align:center;">全部安静书贴纸已集齐！</div>`}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
             <button class="btn btn-soft" id="cog-done-home">返回首页</button>
             <button class="btn btn-gold foil-shimmer" id="cog-done-book">去安静书看看 →</button>
@@ -1093,6 +1281,12 @@ window.CognitiveLab = (function () {
       return;
     }
 
+    if (act === "lab-next") {
+      window.AppSound.playClick();
+      goNextItem();
+      return;
+    }
+    if (active.awaitNext) return;
     if (Date.now() < active.pausedUntil) return;
 
     // 1. 二阶诊断
@@ -1110,6 +1304,7 @@ window.CognitiveLab = (function () {
         render();
       } else {
         window.AppSound.playWrong();
+        markWrongItem(it, "a:" + val);
         active.hadWrong = true;
         if (elapsed < window.LearningEngine.getMinReadMs(it.q.length, "two_tier")) {
           active.rapidStreak += 1;
@@ -1136,12 +1331,13 @@ window.CognitiveLab = (function () {
         window.LearningEngine.reviewNode(`t2:${it.id}`, active.hadWrong ? 2 : 3, {
           subject: it.subject, label: it.tag, unit: it.unit, mode: "two_tier"
         });
-        active.hintText = "太厉害啦！结论和原理全通透，这才是真掌握！";
+        active.hintText = `结论和原理都对啦！记住这条原理：${it.t2Answer}`;
         active.hintGood = true;
         render();
         advanceItem();
       } else {
         window.AppSound.playWrong();
+        markWrongItem(it, "b:" + val);
         active.hadWrong = true;
         window.AppStore.recordMisconception(it.id, it.tag, it.misconception, it.subject);
         window.LearningEngine.reviewNode(`t2:${it.id}`, 1, {
@@ -1206,6 +1402,53 @@ window.CognitiveLab = (function () {
       render();
       return;
     }
+    function submitSimTotal() {
+      const target = it.targetRows * it.targetCols;
+      if (Number(it.totalInput) === target) {
+        window.AppSound.playCorrect();
+        if (!active.hadWrong) active.firstTry += 1;
+        it.solvedTotal = true;
+        active.hintText = it.discoveryNote;
+        active.hintGood = true;
+        advanceItem();
+      } else {
+        window.AppSound.playWrong();
+        active.hadWrong = true;
+        const wrongVal = it.totalInput;
+        it.totalInput = "";
+        const sc = Math.min(5, Math.max(1, it.targetCols - 2));
+        active.hintText = it.needSplit
+          ? `你刚才按了 ${wrongVal}，差一点！打开的拆分线把它分成两块：先算 ${it.targetRows}×${sc}，再算 ${it.targetRows}×${it.targetCols - sc}，最后加起来。`
+          : `你刚才按了 ${wrongVal}，差一点！一行有 ${it.targetCols} 颗，有 ${it.targetRows} 行，可以 ${it.targetCols} 个 ${it.targetCols} 个地往上加。`;
+        active.hintGood = false;
+        render();
+      }
+    }
+    if (act === "sim-total-clear") {
+      it.totalInput = "";
+      render();
+      return;
+    }
+    if (act === "sim-total-submit") {
+      const target = it.targetRows * it.targetCols;
+      const digits = String(target).length;
+      if (!it.totalInput || it.totalInput.length < digits) return;
+      submitSimTotal();
+      return;
+    }
+    if (act === "sim-total-digit") {
+      const target = it.targetRows * it.targetCols;
+      const digits = String(target).length;
+      if ((it.totalInput || "").length >= digits) return;
+      it.totalInput = ((it.totalInput || "") + btn.getAttribute("data-val")).slice(0, digits);
+      if (digits === 1) {
+        submitSimTotal();
+      } else {
+        window.AppSound.playClick();
+        render();
+      }
+      return;
+    }
     if (act === "sim-submit") {
       if (it.kind === "dot_array") {
         if (it.rows === it.targetRows && it.cols === it.targetCols) {
@@ -1215,12 +1458,13 @@ window.CognitiveLab = (function () {
             render();
             return;
           }
-          window.AppSound.playCorrect();
-          if (!active.hadWrong) active.firstTry += 1;
-          active.hintText = it.discoveryNote;
-          active.hintGood = true;
+          // 摆对只是第一步：接着要她自己算出总数（不再由界面直接显示乘积）
+          window.AppSound.playClick();
+          it.askTotal = true;
+          it.totalInput = "";
+          active.hintText = "";
+          active.hintGood = false;
           render();
-          advanceItem();
         } else {
           window.AppSound.playWrong();
           active.hadWrong = true;
@@ -1326,6 +1570,7 @@ window.CognitiveLab = (function () {
         render();
       } else {
         window.AppSound.playWrong();
+        markWrongItem(it, "s:" + idx);
         active.hadWrong = true;
         active.hintText = "这一步其实没先出错哦，顺着步骤从上往下仔细查一查，哪一步最先出岔子？";
         active.hintGood = false;
@@ -1343,6 +1588,7 @@ window.CognitiveLab = (function () {
         render();
       } else {
         window.AppSound.playWrong();
+        markWrongItem(it, "c:" + val);
         active.hadWrong = true;
         active.hintText = "再仔细看看标红那一步的动作或词语，想一想它违反了课本哪条规则？";
         active.hintGood = false;
@@ -1355,12 +1601,13 @@ window.CognitiveLab = (function () {
       if (val === it.fixAnswer) {
         window.AppSound.playCorrect();
         if (!active.hadWrong) active.firstTry += 1;
-        active.hintText = "小老师太棒啦！马虎小熊鞠躬感谢你帮它改对了作业！";
+        active.hintText = `小老师太棒啦！正确改法：${it.fixAnswer}。以后自己写作业也要查这一步哦！`;
         active.hintGood = true;
         render();
         advanceItem();
       } else {
         window.AppSound.playWrong();
+        markWrongItem(it, "f:" + val);
         active.hadWrong = true;
         active.hintText = "差一点点，顺着刚才找出的病因再选一次正确的修改方法！";
         active.hintGood = false;

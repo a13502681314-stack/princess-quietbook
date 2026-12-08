@@ -26,6 +26,9 @@ window.LearningEngine = (function () {
     const prev = st.fsrs[nodeKey];
 
     let s, d, reps, lapses;
+    // 第一次见到某题时，单凭“答得快”无法判断真掌握（四选一也可能蒙对），最多按 Good 计
+    if (!prev && rating === 4) rating = 3;
+    const sameDayReview = prev && prev.lastAt && (now - prev.lastAt) < DAY_MS * 0.5;
     if (!prev) {
       const initS = { 1: 0.35, 2: 0.9, 3: 2.2, 4: 4.5 };
       const initD = { 1: 7.4, 2: 6.2, 3: 4.8, 4: 3.4 };
@@ -44,6 +47,12 @@ window.LearningEngine = (function () {
         lapses += 1;
         d = Math.min(9.5, d + 0.85);
         s = Math.max(0.3, s * 0.42);
+      } else if (sameDayReview) {
+        // 同一天（12 小时内）重复答对属于短时记忆，只给极小的稳定度增益——
+        // 修复原版「一局里连对 3 次稳定度就翻 10 倍、隔周才再复习」的集中练习假象
+        reps += 1;
+        d = Math.max(1.5, Math.min(9.5, d + (rating === 2 ? 0.2 : -0.05)));
+        s = Math.min(45, Math.max(0.3, s * (rating === 2 ? 1.0 : 1.08)));
       } else {
         reps += 1;
         const deltaD = rating === 2 ? 0.35 : rating === 3 ? -0.15 : -0.45;
@@ -87,7 +96,8 @@ window.LearningEngine = (function () {
       const rec = map[key];
       if (subjectFilter && rec.subject !== subjectFilter) return;
       const r = retrievability(rec, now);
-      const isDue = rec.dueAt <= now || r < 0.86 || rec.lapses > 0 && rec.s < 1.2;
+      // 只按「到期 / 预测保留率跌破 86%」判定，避免答错过一次的题永远挂在急救站里
+      const isDue = rec.dueAt <= now || r < 0.86;
       if (isDue) {
         list.push(Object.assign({ key, retrievability: Math.round(r * 100) }, rec));
       }
@@ -299,6 +309,15 @@ window.LearningEngine = (function () {
     if (q.type === "cn_garden") {
       return `先抓住题目里加引号或括号的关键词，排除明显不合群的选项，再试一次！`;
     }
+    if (q.type === "mixed_order") {
+      return `先在草稿纸上把「${q.firstStep}」算出来，再用这个结果和剩下的数计算！`;
+    }
+    if (q.type === "div_split") {
+      return `把 ${q.a} 拆成整十数和一个小数，两部分分别除以 ${q.b}，最后再合起来！`;
+    }
+    if (q.type === "math_word") {
+      return `先算出「第 1 步」那个中间数，再想想题目最后问的是“还剩/一共/相差”哪一种？`;
+    }
     if (q.type === "mcq_math") {
       return `先圈出题目里的数字和单位（有没有单位不统一？是不是要画图想一想？），再仔细选一次！`;
     }
@@ -417,8 +436,20 @@ window.LearningEngine = (function () {
     }
   };
 
+  CONCEPT_ANCHORS.fsrs_rescue = {
+    title: "记忆急救站 ↔ 考前不慌的秘密",
+    gameWay: "刚才把快要忘掉的口诀、单词和字词又从脑子里“捞”了出来",
+    examRule: "快忘的时候再想起来一次，比天天背十遍还管用！考前一周每天抽 5 分钟做这件事，考场上就不会突然想不起来。",
+    lifeTip: "睡前闭上眼，在心里默背一遍今天急救过的 1 个词或 1 句口诀。"
+  };
+
   function getConceptAnchor(mode) {
-    return CONCEPT_ANCHORS[mode] || CONCEPT_ANCHORS.cn_vocab;
+    return CONCEPT_ANCHORS[mode] || {
+      title: "今天的练习 ↔ 学校的试卷",
+      gameWay: "刚才在安静书里认真想、认真做，答错了也重新想明白了",
+      examRule: "考试时遇到不会的题，先圈出关键词再想规律，做完回头检查一遍！",
+      lifeTip: "把今天学会的 1 个知识点讲给爸爸妈妈听。"
+    };
   }
 
   // ---- 5. 三上全科知识星图（博物图鉴进度汇总） ----

@@ -14,6 +14,7 @@ window.AppTextbook = (function () {
   let activeNoteIdx = 0; // 当前展开红笔笔记的句子下标
   let playingLineIdx = -1;
   let playSeqToken = 0;
+  let coverMode = false; // 「遮住背一背」：把诗句变成方框，先自己背再点开核对（提取练习）
 
   function escHtml(s) {
     return String(s == null ? "" : s)
@@ -276,30 +277,35 @@ window.AppTextbook = (function () {
     {
       id: "cn_l1", unit: 2, title: "《山行》· 唐 · 杜牧", tag: "第 2 单元必背古诗",
       lines: [
+        { text: "远上寒山石径斜，白云生处有人家。", note: "【画面】沿着弯弯曲曲的石头小路一直往上走，白云飘出来的地方还住着人家。“径”是小路，默写别写成“经”！" },
         { text: "停车坐爱枫林晚，霜叶红于二月花。", note: "【必考字义】“坐”不是坐下，而是“因为”！“红于”=比……更红。默写易错字：「霜」上面是雨字头！" }
       ]
     },
     {
       id: "cn_l2", unit: 2, title: "《望洞庭》· 唐 · 刘禹锡", tag: "第 2 单元必背古诗",
       lines: [
+        { text: "湖光秋月两相和，潭面无风镜未磨。", note: "【比喻】没有风的湖面像一面还没磨亮的铜镜，朦朦胧胧。“和”读 hé，表示湖光和月光融为一体。" },
         { text: "遥望洞庭山水翠，白银盘里一青螺。", note: "【绝妙比喻】把平静泛光的洞庭湖比作“白银盘”，把湖中的君山比作小巧的“青螺”。默写易错字：「螺」虫字旁！" }
       ]
     },
     {
       id: "cn_l3", unit: 6, title: "《早发白帝城》· 唐 · 李白", tag: "第 6 单元必背古诗",
       lines: [
+        { text: "朝辞白帝彩云间，千里江陵一日还。", note: "【字义】“朝”读 zhāo，是早晨；“辞”是告别；“还”读 huán，是返回。“千里”“一日”对比写出船行之快。" },
         { text: "两岸猿声啼不住，轻舟已过万重山。", note: "【情感体会】“轻舟”“已过”写出船行极快，更衬托出诗人李白遇赦后无比轻快喜悦的心情！" }
       ]
     },
     {
       id: "cn_l4", unit: 7, title: "《饮湖上初晴后雨》· 宋 · 苏轼", tag: "第 7 单元必背古诗",
       lines: [
+        { text: "水光潋滟晴方好，山色空蒙雨亦奇。", note: "【晴雨对照】晴天湖水波光闪闪正好看，雨天山色迷迷蒙蒙也很奇妙。“潋滟”两个字都是三点水，默写别漏！" },
         { text: "欲把西湖比西子，淡妆浓抹总相宜。", note: "【多音字 + 比喻】「抹」这里读三声 mǒ（涂抹）。把西湖比作美女西施，晴天淡妆、雨天浓抹都美极了！" }
       ]
     },
     {
       id: "cn_l5", unit: 8, title: "《司马光》· 小学首篇文言文", tag: "第 8 单元精读必背",
       lines: [
+        { text: "群儿戏于庭，一儿登瓮，足跌没水中。", note: "【文言实词】戏=玩耍；庭=庭院；登=爬上；瓮=口小肚大的大缸；没=沉没，读 mò。" },
         { text: "众皆弃去，光持石击瓮破之，水迸，儿得活。", note: "【文言实词全解】皆=全、都；弃=抛弃跑开；持=拿；迸=涌出。遇到危险冷静沉着、逆向思维「让水离开人」！" }
       ]
     }
@@ -408,10 +414,16 @@ window.AppTextbook = (function () {
       const idx = i++;
       highlightPlayingRow(idx);
       const line = lesson.lines[idx];
-      // 使用底层音频播报并按句子长度预估间隔顺序连播（兼顾 MP3 与兜底）
-      window.AppSound.speakEnglish(line.en, !!slow);
-      const estMs = Math.max(1900, Math.min(4800, line.en.length * (slow ? 135 : 108)));
-      setTimeout(next, estMs);
+      // 按真实播放结束事件顺序连播（原版按字数估时长，慢读时常被下一句截断）；
+      // 另设超时兜底，防止个别浏览器不触发 ended 时卡住
+      let moved = false;
+      const go = () => {
+        if (moved || token !== playSeqToken) return;
+        moved = true;
+        setTimeout(next, 450);
+      };
+      window.AppSound.speakEnglish(line.en, !!slow, go);
+      setTimeout(go, Math.max(6000, line.en.length * 260));
     }
     next();
   }
@@ -482,9 +494,13 @@ window.AppTextbook = (function () {
       <article class="tb-paper-lesson">
         <div class="tb-paper-tag">${escHtml(lesson.tag)}</div>
         <h2 class="tb-paper-title">${escHtml(lesson.title)}</h2>
+        <div class="tb-toolbar" style="padding:0;border:none;background:transparent;margin-bottom:8px;">
+          <button class="btn btn-soft btn-sm" id="tb-cn-read-all">🔊 整首连读</button>
+          <button class="btn btn-soft btn-sm" id="tb-cn-cover">🙈 遮住背一背</button>
+        </div>
         ${lesson.lines.map((ln, i) => `
           <div class="tb-cn-verse-box">
-            <div class="tb-cn-verse-text">${escHtml(ln.text)}</div>
+            <div class="tb-cn-verse-text ${coverMode ? "is-covered" : ""}" data-tb-reveal="${i}">${coverMode ? escHtml(ln.text.replace(/[^，。！？、；：]/g, "□")) : escHtml(ln.text)}</div>
             <div class="tb-toolbar" style="margin-top:10px;padding:0;border:none;background:transparent;">
               <button class="btn btn-primary btn-sm" data-tb-speak-cn="${i}">🔊 真人朗读（再点慢放）</button>
             </div>
@@ -611,6 +627,24 @@ window.AppTextbook = (function () {
       });
     } else if (activeSubject === "chinese") {
       const lesson = CN_LESSONS[activeIdx.chinese % CN_LESSONS.length];
+      const readAll = overlay.querySelector("#tb-cn-read-all");
+      if (readAll) readAll.onclick = () => {
+        const res = window.AppSound.speakChineseQueue(lesson.lines.map(l => l.text));
+        if (!res || !res.ok) window.AppUI.toast("当前浏览器暂不支持中文朗读");
+      };
+      const coverBtn = overlay.querySelector("#tb-cn-cover");
+      if (coverBtn) {
+        coverBtn.textContent = coverMode ? "👀 显示全文" : "🙈 遮住背一背";
+        coverBtn.onclick = () => { window.AppSound.playClick(); coverMode = !coverMode; render(); };
+      }
+      overlay.querySelectorAll("[data-tb-reveal]").forEach(el => {
+        el.onclick = () => {
+          if (!coverMode) return;
+          const i = Number(el.getAttribute("data-tb-reveal"));
+          el.textContent = lesson.lines[i].text;
+          el.classList.remove("is-covered");
+        };
+      });
       overlay.querySelectorAll("[data-tb-speak-cn]").forEach(btn => {
         btn.onclick = () => {
           const i = Number(btn.getAttribute("data-tb-speak-cn"));

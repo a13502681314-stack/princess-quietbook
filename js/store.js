@@ -24,7 +24,8 @@ window.AppStore = (function () {
       fontMode: "sans", // sans(清晰黑体) | kaiti(国标正楷)
       voiceGuideOn: true,
       childName: "小公主",
-      parentPin: "1234",
+      // 新安装为空：首次进入「爸爸看板」由家长亲自设置，界面上绝不再明文提示默认码
+      parentPin: "",
       soundOn: true,
       speechRate: 0.8,
       startDate: todayStr(),
@@ -64,7 +65,9 @@ window.AppStore = (function () {
       // 近期已出题冷却队列（防连续重进出重复题）：{ [bucket]: [key, ...] }
       recentPool: {},
       // 今日六关轮换偏移（默认按天自动轮换，点「换一组」当天可叠加切换）
-      dailyQuestShift: { date: todayStr(), offset: 0 }
+      dailyQuestShift: { date: todayStr(), offset: 0 },
+      // 学校当前教学进度（默认全册；首页每日六关只从 <= learnedUnit 已学单元出题，专项工坊仍全册开放）
+      learnedUnit: { math: 8, english: 6, chinese: 8 }
     };
   }
 
@@ -74,24 +77,61 @@ window.AppStore = (function () {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      const parsed = JSON.parse(raw);
-      const base = defaultState();
-      return Object.assign(base, parsed, {
-        unlockedStickers: Object.assign({}, base.unlockedStickers, parsed.unlockedStickers || {}),
-        essays: Array.isArray(parsed.essays) ? parsed.essays : [],
-        bubbleRewards: parsed.bubbleRewards && typeof parsed.bubbleRewards === "object" ? parsed.bubbleRewards : {},
-        fsrs: parsed.fsrs && typeof parsed.fsrs === "object" ? parsed.fsrs : {},
-        rapidGuessLog: Array.isArray(parsed.rapidGuessLog) ? parsed.rapidGuessLog : [],
-        misconceptions: parsed.misconceptions && typeof parsed.misconceptions === "object" ? parsed.misconceptions : {},
-        labStats: Object.assign({}, base.labStats, parsed.labStats || {}),
-        recentPool: parsed.recentPool && typeof parsed.recentPool === "object" ? parsed.recentPool : {},
-        dailyQuestShift: parsed.dailyQuestShift && typeof parsed.dailyQuestShift === "object"
-          ? parsed.dailyQuestShift
-          : { date: todayStr(), offset: 0 }
-      });
+      return normalizeState(JSON.parse(raw));
     } catch (e) {
       return defaultState();
     }
+  }
+
+  // 读本机存档与「恢复备份码」共用同一套字段兜底，避免导入残缺存档后各模块读到 undefined 崩溃
+  function normalizeState(parsed) {
+    const base = defaultState();
+    const asObj = (v, fb) => (v && typeof v === "object" && !Array.isArray(v) ? v : fb);
+    const mulMatrix = asObj(parsed.mulMatrix, {});
+    const engMastery = asObj(parsed.engMastery, {});
+    // 旧存档无损迁移：已亮绿灯但没有 goodDays 字段的老记录补 1 个 legacy 日，避免再对一次反而退回黄灯
+    [mulMatrix, engMastery].forEach(tbl => {
+      Object.keys(tbl).forEach(k => {
+        const rec = tbl[k];
+        if (rec && typeof rec === "object" && rec.status === "green" && !Array.isArray(rec.goodDays)) {
+          rec.goodDays = ["legacy"];
+        }
+      });
+    });
+    const rawLU = asObj(parsed.learnedUnit, {});
+    const clampUnit = (v, max) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(1, Math.min(max, Math.round(n))) : max;
+    };
+    const learnedUnit = {
+      math: clampUnit(rawLU.math, 8),
+      english: clampUnit(rawLU.english, 6),
+      chinese: clampUnit(rawLU.chinese, 8)
+    };
+    return Object.assign(base, parsed, {
+      stars: Number(parsed.stars) || 0,
+      totalStarsEarned: Number(parsed.totalStarsEarned) || 0,
+      parentPin: typeof parsed.parentPin === "string" ? parsed.parentPin : "",
+      dailyLogs: asObj(parsed.dailyLogs, {}),
+      mulMatrix,
+      engMastery,
+      cnWrong: asObj(parsed.cnWrong, {}),
+      mathWrong: Array.isArray(parsed.mathWrong) ? parsed.mathWrong : [],
+      voucherTemplates: Array.isArray(parsed.voucherTemplates) ? parsed.voucherTemplates : base.voucherTemplates,
+      claimedVouchers: Array.isArray(parsed.claimedVouchers) ? parsed.claimedVouchers : [],
+      unlockedStickers: Object.assign({}, base.unlockedStickers, parsed.unlockedStickers || {}),
+      essays: Array.isArray(parsed.essays) ? parsed.essays : [],
+      bubbleRewards: parsed.bubbleRewards && typeof parsed.bubbleRewards === "object" ? parsed.bubbleRewards : {},
+      fsrs: parsed.fsrs && typeof parsed.fsrs === "object" ? parsed.fsrs : {},
+      rapidGuessLog: Array.isArray(parsed.rapidGuessLog) ? parsed.rapidGuessLog : [],
+      misconceptions: parsed.misconceptions && typeof parsed.misconceptions === "object" ? parsed.misconceptions : {},
+      labStats: Object.assign({}, base.labStats, parsed.labStats || {}),
+      recentPool: parsed.recentPool && typeof parsed.recentPool === "object" ? parsed.recentPool : {},
+      dailyQuestShift: parsed.dailyQuestShift && typeof parsed.dailyQuestShift === "object"
+        ? parsed.dailyQuestShift
+        : { date: todayStr(), offset: 0 },
+      learnedUnit
+    });
   }
 
   function save() {
@@ -148,19 +188,25 @@ window.AppStore = (function () {
     };
   }
 
+  // 真实使用天数（不封顶）：用于每日六关轮换，避免第 30 天后关卡永远停在同一组
   function getDayNumber() {
     try {
       const s = new Date(state.startDate + "T00:00:00");
       const n = new Date(todayStr() + "T00:00:00");
-      const diff = Math.floor((n - s) / 86400000) + 1;
-      return Math.max(1, Math.min(30, diff));
+      const diff = Math.round((n - s) / 86400000) + 1;
+      return Math.max(1, diff);
     } catch (e) {
       return 1;
     }
   }
 
+  // 30 天提分计划内的天数（封顶 30，供计划周展示）
+  function getPlanDay() {
+    return Math.min(30, getDayNumber());
+  }
+
   function getCurrentPlanWeek() {
-    const day = getDayNumber();
+    const day = getPlanDay();
     const weeks = window.APP_DATA.planWeeks || [];
     return weeks.find(w => day >= w.days[0] && day <= w.days[1]) || weeks[0];
   }
@@ -171,10 +217,47 @@ window.AppStore = (function () {
     save();
   }
 
-  function recordRoundComplete(subject, earnedStars, minutesSpent) {
+  // 按「一次答对率」给星：奖励的是真正学会，而不是点完（瞎点到底最多 1 星）
+  function starsForAccuracy(firstTry, total) {
+    const t = Math.max(1, Number(total) || 1);
+    const acc = (Number(firstTry) || 0) / t;
+    if (acc >= 0.9) return 3;
+    if (acc >= 0.6) return 2;
+    return 1;
+  }
+
+  // 记录每科每天的「一次答对」统计，供爸爸看板看 7 天真实正确率趋势
+  function logAccuracy(subject, firstTry, total) {
+    if (!total) return;
+    const log = getTodayLog();
+    if (!log.acc || typeof log.acc !== "object") log.acc = {};
+    const cur = log.acc[subject] || { q: 0, ft: 0 };
+    cur.q += Number(total) || 0;
+    cur.ft += Number(firstTry) || 0;
+    log.acc[subject] = cur;
+  }
+
+  function getAccuracyHistory(days) {
+    const out = [];
+    const n = Math.max(1, days || 7);
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const log = state.dailyLogs[key];
+      const acc = (log && log.acc) || {};
+      out.push({ date: key, label: `${d.getMonth() + 1}/${d.getDate()}`, acc });
+    }
+    return out;
+  }
+
+  // opts: { firstTry, total, allowSticker }
+  function recordRoundComplete(subject, earnedStars, minutesSpent, opts) {
+    const o = opts || {};
     const log = getTodayLog();
     log[subject] = (log[subject] || 0) + 1;
     log.minutes = (log.minutes || 0) + (minutesSpent || 4);
+    if (o.total) logAccuracy(subject, o.firstTry, o.total);
     const starRes = grantStarsCapped(earnedStars);
 
     // 检查今日 6 朵花瓣是否全亮（数>=2 && 英>=2 && 语>=2）
@@ -200,10 +283,11 @@ window.AppStore = (function () {
       state.lastCheckinDate = today;
     }
 
-    // 解锁 1 张未拥有的盲盒贴纸
+    // 解锁 1 张未拥有的盲盒贴纸（一次答对率 ≥ 60% 或今日六关刚全亮时才发，贴纸是「学会了」的纪念）
     const locked = window.APP_DATA.stickers.filter(s => !state.unlockedStickers[s.id]);
     let newSticker = null;
-    if (locked.length > 0) {
+    const stickerOk = o.allowSticker !== false || bonusTriggered;
+    if (stickerOk && locked.length > 0) {
       newSticker = locked[Math.floor(Math.random() * locked.length)];
       state.unlockedStickers[newSticker.id] = true;
     }
@@ -214,11 +298,22 @@ window.AppStore = (function () {
       bonusTriggered,
       bonusGranted,
       newSticker,
+      stickerWithheld: !stickerOk && locked.length > 0,
       grantedStars: starRes.granted,
       capped: starRes.capped,
       earnedToday: afterQuota.earned,
       cap: afterQuota.cap
     };
+  }
+
+  // 记录九九乘法口诀熟练度（自动归类红/黄/绿）
+  // 「掌握」= 隔天还能一次做对。同一天连对 10 次也只算 1 天，防止当场刷绿的假掌握。
+  const MASTERY_DAYS = 2;
+  function addGoodDay(rec) {
+    const today = todayStr();
+    if (!Array.isArray(rec.goodDays)) rec.goodDays = [];
+    if (!rec.goodDays.includes(today)) rec.goodDays.push(today);
+    if (rec.goodDays.length > 6) rec.goodDays = rec.goodDays.slice(-6);
   }
 
   // 记录九九乘法口诀熟练度（自动归类红/黄/绿）
@@ -231,15 +326,12 @@ window.AppStore = (function () {
     if (isCorrect) {
       rec.correct += 1;
       rec.avgMs = rec.avgMs ? Math.round(rec.avgMs * 0.5 + elapsedMs * 0.5) : elapsedMs;
-      if (elapsedMs <= 3000) {
-        rec.status = "green";
-      } else if (elapsedMs <= 5500) {
-        rec.status = "yellow";
-      } else {
-        rec.status = "yellow";
-      }
+      // 键盘输入作答（含两位数确认提交）：4.5 秒内一次答对算「流利」，需在不同的 2 天都流利才亮绿灯
+      if (elapsedMs <= 4500) addGoodDay(rec);
+      rec.status = (rec.goodDays || []).length >= MASTERY_DAYS ? "green" : "yellow";
     } else {
       rec.wrong += 1;
+      rec.goodDays = [];
       rec.status = "red";
     }
     state.mulMatrix[key] = rec;
@@ -250,9 +342,11 @@ window.AppStore = (function () {
     const rec = state.engMastery[wordId] || { correct: 0, wrong: 0, status: "new" };
     if (isCorrect) {
       rec.correct += 1;
-      rec.status = rec.correct >= 2 || rec.wrong === 0 ? "green" : "yellow";
+      addGoodDay(rec);
+      rec.status = rec.goodDays.length >= MASTERY_DAYS ? "green" : "yellow";
     } else {
       rec.wrong += 1;
+      rec.goodDays = [];
       rec.status = "red";
     }
     state.engMastery[wordId] = rec;
@@ -403,8 +497,10 @@ window.AppStore = (function () {
     });
     state.essays.unshift(rec);
     if (state.essays.length > 40) state.essays.pop();
-    const earned = rec.hasOriginal ? 5 : 4;
-    rewardRes = recordRoundComplete("chinese", earned, 6);
+    // 星星只奖励「自己写的字」：照抄范文拿不到星，写得越多越原创星越多
+    const own = Number(rec.ownChars) || 0;
+    const earned = own >= 250 ? 5 : own >= 150 ? 4 : own >= 60 ? 3 : own >= 20 ? 1 : 0;
+    rewardRes = own >= 20 ? recordRoundComplete("chinese", earned, 6, { allowSticker: own >= 60 }) : null;
     save();
     return { essay: rec, isNew: true, earned, reward: rewardRes };
   }
@@ -490,12 +586,32 @@ window.AppStore = (function () {
       if (!parsed || typeof parsed !== "object" || typeof parsed.stars !== "number") {
         return { ok: false, msg: "备份码格式不正确" };
       }
-      state = Object.assign(defaultState(), parsed);
+      state = normalizeState(parsed);
       save();
       return { ok: true };
     } catch (e) {
       return { ok: false, msg: "无法解析该备份码，请确认完整复制" };
     }
+  }
+
+  function getLearnedUnit(subject) {
+    const maxMap = { math: 8, english: 6, chinese: 8 };
+    const max = maxMap[subject] || 8;
+    const raw = state.learnedUnit && state.learnedUnit[subject];
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(1, Math.min(max, Math.round(n))) : max;
+  }
+
+  function setLearnedUnit(subject, unit) {
+    const maxMap = { math: 8, english: 6, chinese: 8 };
+    const max = maxMap[subject] || 8;
+    if (!state.learnedUnit || typeof state.learnedUnit !== "object") {
+      state.learnedUnit = { math: 8, english: 6, chinese: 8 };
+    }
+    const n = Math.max(1, Math.min(max, Math.round(Number(unit) || max)));
+    state.learnedUnit[subject] = n;
+    save();
+    return n;
   }
 
   function resetAll() {
@@ -512,9 +628,14 @@ window.AppStore = (function () {
     getDailyStarQuota,
     setDailyStarCap,
     grantStarsCapped,
+    getLearnedUnit,
+    setLearnedUnit,
     getDayNumber,
+    getPlanDay,
     getCurrentPlanWeek,
     addStars,
+    starsForAccuracy,
+    getAccuracyHistory,
     recordRoundComplete,
     recordMulAttempt,
     recordEngAttempt,

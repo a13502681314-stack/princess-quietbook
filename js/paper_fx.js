@@ -265,15 +265,23 @@ window.PaperFX = (function () {
   }
 
   let lastTs = 0;
+  let ambientCleared = false;
   function tick(ts) {
     if (paused) return;
     if (!lastTs) lastTs = ts;
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
     t += dt;
-    drawAmbient(dt);
+    // 答题/写作全屏层打开时暂停背景飘落动画：既不分心，也给手机省电
+    const learningOpen = !!document.querySelector(".game-overlay");
+    if (learningOpen) {
+      if (!ambientCleared && bgCtx) { bgCtx.clearRect(0, 0, width, height); ambientCleared = true; }
+    } else {
+      ambientCleared = false;
+      drawAmbient(dt);
+      updateDioramaParallax();
+    }
     drawForeground(dt);
-    updateDioramaParallax();
     rafId = requestAnimationFrame(tick);
   }
 
@@ -336,7 +344,9 @@ window.PaperFX = (function () {
     }, { passive: true });
 
     window.addEventListener("pointerdown", (e) => {
-      const btn = e.target && e.target.closest ? e.target.closest(".swatch-card, .btn-primary, .btn-gold, .bonus-swatch-bar, .option-btn") : null;
+      // 不再给答题选项加点击礼花：原版点错答案也会迸发彩纸，等于在奖励“乱点”
+      if (document.querySelector(".game-overlay")) return;
+      const btn = e.target && e.target.closest ? e.target.closest(".swatch-card, .btn-primary, .btn-gold, .bonus-swatch-bar") : null;
       if (!btn) return;
       let theme = "trad";
       if (btn.querySelector && btn.querySelector(".tone-math")) theme = "math";

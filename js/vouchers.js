@@ -22,14 +22,33 @@ window.AppVouchers = (function () {
 
   function openRedeemDialog(v, onUpdated) {
     const st = window.AppStore.getState();
+    if (!st.parentPin) {
+      window.AppUI.openModal(`
+        <h3 style="margin:0 0 8px;font-family:var(--font-title);">请先设置家长码</h3>
+        <p style="font-size:13.5px;color:var(--ink-soft);margin:0 0 14px;line-height:1.55;">
+          还没有设置爸爸核销密码。请爸爸先前往「爸爸看板」设置一个 4~6 位数字家长码，再回来盖章兑现。
+        </p>
+        <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:8px;">
+          <button class="btn btn-soft" id="btn-needpin-cancel">稍后再说</button>
+          <button class="btn btn-primary" id="btn-needpin-go">去爸爸看板设置 →</button>
+        </div>
+      `, (modalEl) => {
+        modalEl.querySelector("#btn-needpin-cancel").onclick = window.AppUI.closeModal;
+        modalEl.querySelector("#btn-needpin-go").onclick = () => {
+          window.AppUI.closeModal();
+          if (window.AppUI.switchTab) window.AppUI.switchTab("parent");
+        };
+      });
+      return;
+    }
     window.AppUI.openModal(`
       <h3 style="margin:0 0 8px;font-family:var(--font-title);">爸爸核销盖章</h3>
       <p style="font-size:13.5px;color:var(--ink-soft);margin:0 0 12px;">
         确认已经给${escHtml(st.childName)}兑现 <strong>${escHtml(v.title)}</strong>（编号 <code>${v.code}</code>）了吗？
       </p>
       <div class="form-group">
-        <label class="form-label">输入 4 位家长码（默认 1234）</label>
-        <input class="form-input" id="pin-redeem-input" type="password" inputmode="numeric" maxlength="6" placeholder="请输入家长码" />
+        <label class="form-label">请爸爸输入家长码</label>
+        <input class="form-input" id="pin-redeem-input" type="password" inputmode="numeric" maxlength="6" autocomplete="off" />
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <button class="btn btn-soft" id="btn-cancel-redeem">取消</button>
@@ -41,7 +60,7 @@ window.AppVouchers = (function () {
         const val = modalEl.querySelector("#pin-redeem-input").value.trim();
         if (val !== st.parentPin) {
           window.AppSound.playWrong();
-          window.AppUI.toast("家长码不正确（默认 1234）");
+          window.AppUI.toast("家长码不正确");
           return;
         }
         window.AppStore.redeemVoucher(v.uid);

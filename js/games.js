@@ -68,6 +68,61 @@ window.AppGames = (function () {
       .replace(/"/g, "&quot;");
   }
 
+  // ---- 选项状态：答错的选项置灰锁住（不能反复点同一个错项），答对后高亮正确项并等待手动「下一题」 ----
+  function markWrong(q, key) {
+    if (!q._wrong) q._wrong = [];
+    if (!q._wrong.includes(key)) q._wrong.push(key);
+  }
+
+  function optAttrs(q, key, isAnswer) {
+    const g = activeGame;
+    if (g && g.awaitNext) {
+      return isAnswer ? `class-extra="correct" disabled` : "disabled";
+    }
+    if (q._wrong && q._wrong.includes(key)) return `class-extra="wrong is-eliminated" disabled`;
+    return "";
+  }
+
+  // 把 optAttrs 产出的 class-extra 合并进按钮 class（保持模板简单）
+  function optBtn(baseCls, attrs, inner, dataAttrs, style) {
+    const m = /class-extra="([^"]*)"/.exec(attrs || "");
+    const extra = m ? m[1] : "";
+    const rest = (attrs || "").replace(/class-extra="[^"]*"\s*/, "");
+    return `<button class="${baseCls} ${extra}" ${dataAttrs} ${rest} ${style ? `style="${style}"` : ""}>${inner}</button>`;
+  }
+
+  // 答对后：显示讲解 + 「下一题 →」，由孩子读完讲解自己点（取代 850ms 自动跳题）
+  function showExplainAndWait(text) {
+    const g = activeGame;
+    g.hintText = text;
+    g.hintGood = true;
+    g.awaitNext = true;
+    renderStage();
+  }
+
+  // 分子分母只计原始题（!q._isRematch），避免末尾「趁热」回马枪虚高一次答对率
+  function recordOriginalFirstTry(g, q, ok) {
+    if (ok && !q._isRematch) g.firstTryCorrect += 1;
+  }
+
+  // 按单单元或「学校已学到第 maxUnit 单元」过滤题池（低单元题量偏少时兜底，永不空池）
+  function filterByUnitScope(pool, unit, maxUnit, minKeep) {
+    const keep = Math.max(1, minKeep || 2);
+    if (unit && unit > 0) {
+      const exact = pool.filter(x => Number(x.unit) === unit);
+      if (exact.length >= keep) return exact;
+    } else if (maxUnit && maxUnit > 0) {
+      const learned = pool.filter(x => {
+        const u = Number(x.unit);
+        return !u || u <= maxUnit;
+      });
+      if (learned.length >= keep) return learned;
+    }
+    return pool;
+  }
+
+  const MATH_SYNC_UNIT_NUM = { "混合": 1, "测量": 2, "大数": 3, "空间": 4, "图形": 5, "乘除": 6, "小数": 7, "统计": 8 };
+
   // 生成九九乘法温柔拆解提示
   function mulBreakTip(a, b) {
     const ans = a * b;
@@ -123,6 +178,7 @@ window.AppGames = (function () {
         a,
         b,
         answer: ans,
+        input: "", // 口诀改为数字键盘「回忆作答」：提取练习比四选一「认出答案」记得牢得多
         options: shuffle(Array.from(distractors)),
         tip: mulBreakTip(a, b)
       };
@@ -166,9 +222,11 @@ window.AppGames = (function () {
   }
 
   // 生成竖式分步题目（3位进位加 / 3位退位减 / 2-3位乘1位 / 动态两位数除以1位拆分）
-  function buildVerticalQuestions(kind) {
+  function buildVerticalQuestions(kind, maxUnit) {
     const list = [];
-    const modes = kind === "mix" ? shuffle(["add", "sub", "mul", "div"]) : [kind, kind, kind, kind];
+    const modes = kind === "mix"
+      ? (maxUnit && maxUnit < 6 ? shuffle(["add", "sub", "add", "sub"]) : shuffle(["add", "sub", "mul", "div"]))
+      : [kind, kind, kind, kind];
     const divNeed = modes.filter(m => m === "div").length;
     const divPool = divNeed > 0 ? buildDivSplitPool() : [];
     const divPicked = divNeed > 0
@@ -436,7 +494,7 @@ window.AppGames = (function () {
     });
   }
 
-  function buildMathSyncQuestions(unit) {
+  function buildMathSyncQuestions(unit, maxUnit) {
     const mixed = buildDynamicMixedOrderQuestions(3);
     const syncPool = (window.APP_DATA.mathSyncQuestions || []).map((s, i) => Object.assign({ _id: `ms_${i}` }, s));
     let filtered = syncPool;
@@ -449,10 +507,17 @@ window.AppGames = (function () {
     } else if (unit === 6) {
       const sub = syncPool.filter(x => x.unit === "乘除");
       if (sub.length >= 2) filtered = sub;
+    } else if (maxUnit && maxUnit > 0) {
+      const sub = syncPool.filter(x => {
+        const uNum = MATH_SYNC_UNIT_NUM[x.unit] || Number(x.unit) || 1;
+        return uNum <= maxUnit;
+      });
+      if (sub.length >= 2) filtered = sub;
+      else return buildDynamicMixedOrderQuestions(6); // 第 1 单元仅学混合运算时全出混合运算
     }
     const pickedSync = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(filtered, 3, {
-          bucket: unit ? `math_sync_u${unit}` : "math_sync",
+          bucket: unit ? `math_sync_u${unit}` : (maxUnit && maxUnit < 8 ? `math_sync_le${maxUnit}` : "math_sync"),
           keyFn: x => x._id,
           topicFn: x => x.unit || "sync",
           dueRatio: 0.35
@@ -470,12 +535,9 @@ window.AppGames = (function () {
     return combined.filter(Boolean);
   }
 
-  function buildMathShapeQuestions(count, unit) {
+  function buildMathShapeQuestions(count, unit, maxUnit) {
     let pool = (window.APP_DATA.mathShapes || []).map((x, i) => Object.assign({ _id: x.id || `msh_${i}` }, x));
-    if (unit && unit > 0) {
-      const sub = pool.filter(x => x.unit === unit);
-      if (sub.length >= 2) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 2);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `math_shape_u${unit}` : "math_shape",
@@ -494,12 +556,9 @@ window.AppGames = (function () {
     }));
   }
 
-  function buildMathWordQuestions(count, unit) {
+  function buildMathWordQuestions(count, unit, maxUnit) {
     let pool = (window.APP_DATA.mathWordProblems || []).map((x, i) => Object.assign({ _id: x.id || `mwp_${i}` }, x));
-    if (unit && unit > 0) {
-      const sub = pool.filter(x => x.unit === unit);
-      if (sub.length >= 2) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 2);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `math_word_u${unit}` : "math_word",
@@ -518,12 +577,15 @@ window.AppGames = (function () {
   }
 
   // ---- 英语题目构造器（防重冷却 + 跨单元均衡轮抽 + 红灯词/FSRS 精准召回） ----
-  function pickEnglishWords(count, unitFilter, bucketName, extraFilter) {
+  function pickEnglishWords(count, unitFilter, bucketName, extraFilter, maxUnit) {
     const st = window.AppStore.getState();
     let pool = window.APP_DATA.englishWords.slice();
     if (extraFilter) pool = pool.filter(extraFilter);
     if (unitFilter && unitFilter.length) {
       const sub = pool.filter(w => unitFilter.includes(w.unit));
+      if (sub.length >= Math.min(count, 3)) pool = sub;
+    } else if (maxUnit && maxUnit > 0) {
+      const sub = pool.filter(w => !w.unit || w.unit <= maxUnit);
       if (sub.length >= Math.min(count, 3)) pool = sub;
     }
     if (window.LearningEngine && window.LearningEngine.pickSmartQuestions) {
@@ -539,9 +601,9 @@ window.AppGames = (function () {
     return shuffle(pool).slice(0, count);
   }
 
-  function buildEngListenQuestions(count, unit) {
+  function buildEngListenQuestions(count, unit, maxUnit) {
     const uFilter = unit && unit > 0 ? [unit] : null;
-    const targets = pickEnglishWords(count, uFilter, unit ? `eng_listen_u${unit}` : "eng_listen");
+    const targets = pickEnglishWords(count, uFilter, unit ? `eng_listen_u${unit}` : "eng_listen", null, maxUnit);
     const all = window.APP_DATA.englishWords;
     return targets.map((w, idx) => {
       const others = shuffle(all.filter(x => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
@@ -553,12 +615,9 @@ window.AppGames = (function () {
     });
   }
 
-  function buildEngDialogueQuestions(count, unit) {
+  function buildEngDialogueQuestions(count, unit, maxUnit) {
     let pool = window.APP_DATA.englishDialogues.map((d, i) => Object.assign({ _id: d.id || `edlg_${i}` }, d));
-    if (unit && unit > 0) {
-      const sub = pool.filter(d => d.unit === unit);
-      if (sub.length >= 2) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 2);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `eng_dlg_u${unit}` : "eng_dialogue",
@@ -650,24 +709,22 @@ window.AppGames = (function () {
     };
   }
 
-  function buildEngSpellQuestions(count, unit) {
+  function buildEngSpellQuestions(count, unit, maxUnit) {
     const uFilter = unit && unit > 0 ? [unit] : null;
     // 优先选 3-7 个字母的词，降低三年级女孩挫败感，且跨单元防重轮抽
     const targets = pickEnglishWords(
       count,
       uFilter,
       unit ? `eng_spell_u${unit}` : "eng_spell",
-      w => /^[a-z]{3,7}$/i.test(w.word)
+      w => /^[a-z]{3,7}$/i.test(w.word),
+      maxUnit
     );
     return targets.map(w => makeSpellQuestionObj(w, false));
   }
 
-  function buildEngPhonicsQuestions(count, unit) {
+  function buildEngPhonicsQuestions(count, unit, maxUnit) {
     let pool = (window.APP_DATA.englishPhonics || []).map((p, i) => Object.assign({ _id: p.id || `eph_${i}` }, p));
-    if (unit && unit > 0) {
-      const sub = pool.filter(p => p.unit === unit);
-      if (sub.length >= 3) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 3);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `eng_phonics_u${unit}` : "eng_phonics",
@@ -685,12 +742,9 @@ window.AppGames = (function () {
   }
 
   // ---- 语文题目构造器（防重冷却 + 跨单元轮抽 + 30% FSRS 精准召回） ----
-  function buildCnVocabQuestions(count, unit) {
+  function buildCnVocabQuestions(count, unit, maxUnit) {
     let all = window.APP_DATA.chineseVocab.slice();
-    if (unit && unit > 0) {
-      const sub = all.filter(v => v.unit === unit);
-      if (sub.length >= 3) all = sub;
-    }
+    all = filterByUnitScope(all, unit, maxUnit, 3);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(all, count, {
           bucket: unit ? `cn_vocab_u${unit}` : "cn_vocab",
@@ -707,12 +761,9 @@ window.AppGames = (function () {
     }));
   }
 
-  function buildCnPoemQuestions(count, unit) {
+  function buildCnPoemQuestions(count, unit, maxUnit) {
     let pool = window.APP_DATA.chinesePoems.slice();
-    if (unit && unit > 0) {
-      const sub = pool.filter(p => p.unit === unit);
-      if (sub.length >= 2) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 2);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `cn_poem_u${unit}` : "cn_poem",
@@ -729,12 +780,9 @@ window.AppGames = (function () {
     }));
   }
 
-  function buildCnPolyQuestions(count, unit) {
+  function buildCnPolyQuestions(count, unit, maxUnit) {
     let pool = window.APP_DATA.chinesePolyphones.slice();
-    if (unit && unit > 0) {
-      const sub = pool.filter(p => p.unit === unit);
-      if (sub.length >= 2) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 2);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `cn_poly_u${unit}` : "cn_poly",
@@ -751,12 +799,9 @@ window.AppGames = (function () {
     }));
   }
 
-  function buildCnGardenQuestions(count, unit) {
+  function buildCnGardenQuestions(count, unit, maxUnit) {
     let pool = (window.APP_DATA.chineseGarden || []).slice();
-    if (unit && unit > 0) {
-      const sub = pool.filter(g => g.unit === unit);
-      if (sub.length >= 2) pool = sub;
-    }
+    pool = filterByUnitScope(pool, unit, maxUnit, 2);
     const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
       ? window.LearningEngine.pickSmartQuestions(pool, count, {
           bucket: unit ? `cn_garden_u${unit}` : "cn_garden",
@@ -777,6 +822,7 @@ window.AppGames = (function () {
   function start(mode, opts, onFinish) {
     onFinishCallback = onFinish || function () {};
     const unit = opts && opts.unit ? Number(opts.unit) : 0;
+    const maxUnit = opts && opts.maxUnit ? Number(opts.maxUnit) : 0;
     const unitBadge = unit > 0 ? ` · 第${unit}单元` : "";
     let subject = "math";
     let title = "";
@@ -790,55 +836,62 @@ window.AppGames = (function () {
       subject = "math";
       const labelMap = { mix: "竖式分步亮灯板（综合）", add: "三位数进位加法竖式", sub: "三位数退位减法竖式", mul: "多位数乘一位数竖式" };
       title = labelMap[(opts && opts.kind) || "mix"] || "竖式分步亮灯板";
-      questions = buildVerticalQuestions((opts && opts.kind) || "mix");
+      questions = buildVerticalQuestions((opts && opts.kind) || "mix", maxUnit);
     } else if (mode === "math_sync") {
       subject = "math";
-      title = "三上同步（混合运算+小数测量）";
-      questions = buildMathSyncQuestions(unit);
+      title = maxUnit && maxUnit < 7 ? `三上同步（1~${maxUnit} 单元）` : "三上同步（混合运算+小数测量）";
+      questions = buildMathSyncQuestions(unit, maxUnit);
     } else if (mode === "math_shape") {
       subject = "math";
       title = `图形与空间观察${unitBadge}`;
-      questions = buildMathShapeQuestions(6, unit);
+      questions = buildMathShapeQuestions(6, unit, maxUnit);
     } else if (mode === "math_word") {
       subject = "math";
       title = `两步应用题拆解${unitBadge}`;
-      questions = buildMathWordQuestions(5, unit);
+      questions = buildMathWordQuestions(5, unit, maxUnit);
     } else if (mode === "eng_listen") {
       subject = "english";
       title = `英语听音认图大冒险${unit > 0 ? ` · Unit ${unit}` : ""}`;
-      questions = buildEngListenQuestions(6, unit);
+      questions = buildEngListenQuestions(6, unit, maxUnit);
     } else if (mode === "eng_dialogue") {
       subject = "english";
       title = `英语情景问答小剧场${unit > 0 ? ` · Unit ${unit}` : ""}`;
-      questions = buildEngDialogueQuestions(6, unit);
+      questions = buildEngDialogueQuestions(6, unit, maxUnit);
     } else if (mode === "eng_spell") {
       subject = "english";
       title = `字母积木拼词魔法${unit > 0 ? ` · Unit ${unit}` : ""}`;
-      questions = buildEngSpellQuestions(5, unit);
+      questions = buildEngSpellQuestions(5, unit, maxUnit);
     } else if (mode === "eng_phonics") {
       subject = "english";
       title = `26 字母自然拼读${unit > 0 ? ` · Unit ${unit}` : ""}`;
-      questions = buildEngPhonicsQuestions(6, unit);
+      questions = buildEngPhonicsQuestions(6, unit, maxUnit);
     } else if (mode === "cn_vocab") {
       subject = "chinese";
       title = `看拼音选字词小侦探${unitBadge}`;
-      questions = buildCnVocabQuestions(6, unit);
+      questions = buildCnVocabQuestions(6, unit, maxUnit);
     } else if (mode === "cn_poem") {
       subject = "chinese";
       title = `古诗与日积月累接龙${unitBadge}`;
-      questions = buildCnPoemQuestions(6, unit);
+      questions = buildCnPoemQuestions(6, unit, maxUnit);
     } else if (mode === "cn_poly") {
       subject = "chinese";
       title = `多音字读音大挑战${unitBadge}`;
-      questions = buildCnPolyQuestions(5, unit);
+      questions = buildCnPolyQuestions(5, unit, maxUnit);
     } else if (mode === "cn_garden") {
       subject = "chinese";
       title = `语文园地·词句段闯关${unitBadge}`;
-      questions = buildCnGardenQuestions(6, unit);
+      questions = buildCnGardenQuestions(6, unit, maxUnit);
     } else if (mode === "fsrs_rescue") {
-      subject = "chinese";
-      title = "FSRS 防遗忘急救站（最值 3 分钟）";
+      title = "记忆急救站（最值 3 分钟）";
       questions = buildFsrsRescueQuestions();
+      // 按急救题里占比最多的学科记账（原版一律记成语文，做完口诀急救却点亮了语文关）
+      const tally = { math: 0, english: 0, chinese: 0 };
+      questions.forEach(x => {
+        if (x.type === "mul") tally.math += 1;
+        else if (String(x.type).startsWith("eng")) tally.english += 1;
+        else tally.chinese += 1;
+      });
+      subject = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
     }
 
     activeGame = {
@@ -846,6 +899,7 @@ window.AppGames = (function () {
       subject,
       title,
       questions,
+      origTotal: questions.length,
       index: 0,
       firstTryCorrect: 0,
       hadWrongOnCurrent: false,
@@ -857,6 +911,8 @@ window.AppGames = (function () {
       questionStartAt: Date.now(),
       hintText: "",
       hintGood: false,
+      awaitNext: false,
+      completed: false,
       locked: false,
       singlePractice: !!(opts && opts.singlePair)
     };
@@ -914,9 +970,13 @@ window.AppGames = (function () {
         const clone = Object.assign({}, q, {
           _rematched: true,
           _isRematch: true,
+          _autoSpoken: false, // 修复：回马枪复查题沿用原题的已朗读标记，导致听音题不再自动播放
+          _wrong: [],
           solved: false,
           stage: 1,
-          options: q.options ? shuffle(q.options) : undefined
+          input: "",
+          options: q.options ? shuffle(q.options) : undefined,
+          finalOptions: q.finalOptions ? shuffle(q.finalOptions) : undefined
         });
         g.questions.push(clone);
       }
@@ -957,11 +1017,19 @@ window.AppGames = (function () {
     let bodyHtml = "";
 
     if (q.type === "mul") {
+      const digits = String(q.answer).length;
+      const shown = q.input ? escHtml(q.input) : "?";
+      const readyConfirm = digits >= 2 && (q.input || "").length === digits;
       bodyHtml = `
-        <span class="q-tag">⚡ 九九乘法口诀 · 反应越快越绿哦</span>
-        <div class="q-big-expr">${q.a} × ${q.b} = ?</div>
-        <div class="options-grid">
-          ${q.options.map(v => `<button class="option-btn" data-action="ans-mul" data-val="${v}">${v}</button>`).join("")}
+        <span class="q-tag">⚡ 九九乘法口诀 · 自己想出来再按数字 ${rematchBadge}</span>
+        <div class="q-big-expr">${q.a} × ${q.b} = <span class="mul-input-box ${q.input ? "has-val" : ""}">${shown}</span></div>
+        <div class="cog-sub-note" style="text-align:center;">${digits === 1 ? "答案是 1 位数，按下数字自动检查" : "答案是 2 位数，按好数字后点「✓ 确定」提交（按偏可先点清除）"}</div>
+        <div class="numpad ${lockCls} ${g.awaitNext ? "is-metacog-locked" : ""}">
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="num-key" data-action="mul-digit" data-val="${n}">${n}</button>`).join("")}
+        </div>
+        <div class="numpad-actions">
+          <button class="btn btn-soft btn-sm" data-action="mul-clear">⌫ 清除重按</button>
+          ${digits >= 2 ? `<button class="btn btn-primary btn-sm" data-action="mul-submit" ${readyConfirm ? "" : "disabled"}>✓ 确定提交</button>` : ""}
         </div>
       `;
     } else if (q.type === "vertical") {
@@ -970,9 +1038,9 @@ window.AppGames = (function () {
       bodyHtml = `
         <span class="q-tag">✂️ 除法拆分小魔法（北师大三上）</span>
         <div class="q-big-expr">${q.a} ÷ ${q.b} = ?</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">悄悄提示：可以把 ${q.a} 拆成 ${q.tens} 和 ${q.ones} 分别除以 ${q.b} 再相加</div>
-        <div class="options-grid">
-          ${q.options.map(v => `<button class="option-btn" data-action="ans-div" data-val="${v}">${v}</button>`).join("")}
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px;">${g.wrongTriesOnCurrent > 0 ? `提示：把 ${q.a} 拆成 ${q.tens} 和 ${q.ones}，分别除以 ${q.b} 再相加` : `先想一想：${q.a} 可以拆成哪两个好除的数？`}</div>
+        <div class="options-grid ${lockCls}">
+          ${q.options.map(v => optBtn("option-btn", optAttrs(q, `d:${v}`, v === q.answer), v, `data-action="ans-div" data-val="${v}"`)).join("")}
         </div>
       `;
     } else if (q.type === "mixed_order") {
@@ -981,15 +1049,15 @@ window.AppGames = (function () {
           <span class="q-tag">🚦 第1步：先点选「应该先算哪一步」？</span>
           <div class="q-big-expr" style="font-size:30px;">${escHtml(q.expr)}</div>
           <div class="options-grid">
-            ${q.stepChoices.map(s => `<button class="option-btn" data-action="ans-mixed-step" data-val="${escHtml(s)}">先算 ${escHtml(s)}</button>`).join("")}
+            ${q.stepChoices.map(s => optBtn("option-btn", optAttrs(q, `s1:${s}`, false), `先算 ${escHtml(s)}`, `data-action="ans-mixed-step" data-val="${escHtml(s)}"`)).join("")}
           </div>
         `;
       } else {
         bodyHtml = `
-          <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">✨ 第2步：先算 ${escHtml(q.firstStep)} = ${q.firstVal}，最后等于几？</span>
+          <span class="q-tag" style="background:var(--mint-soft);color:var(--mint-dark);">✨ 第2步：先算的是 ${escHtml(q.firstStep)}，它等于几？最后又等于几？</span>
           <div class="q-big-expr" style="font-size:30px;">${escHtml(q.expr)} = ?</div>
-          <div class="options-grid">
-            ${q.finalOptions.map(v => `<button class="option-btn" data-action="ans-mixed-final" data-val="${v}">${v}</button>`).join("")}
+          <div class="options-grid ${lockCls}">
+            ${q.finalOptions.map(v => optBtn("option-btn", optAttrs(q, `s2:${v}`, v === q.finalVal), v, `data-action="ans-mixed-final" data-val="${v}"`)).join("")}
           </div>
         `;
       }
@@ -1001,7 +1069,7 @@ window.AppGames = (function () {
         </div>
         <div class="q-text centered q-gb-body">${escHtml(q.q)}</div>
         <div class="options-grid ${lockCls} ${q.options.some(o => String(o).length > 6) ? "one-col" : ""}">
-          ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:${String(o).length > 6 ? "16.5px" : "19px"};" data-action="ans-math-mcq" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+          ${q.options.map(o => optBtn("option-btn option-gb", optAttrs(q, `m:${o}`, o === q.answer), escHtml(o), `data-action="ans-math-mcq" data-val="${escHtml(o)}"`, `font-size:${String(o).length > 6 ? "16.5px" : "19px"};`)).join("")}
         </div>
       `;
     } else if (q.type === "math_word") {
@@ -1014,7 +1082,7 @@ window.AppGames = (function () {
           <div class="q-text q-gb-body">${escHtml(q.story)}</div>
           <div style="font-size:13px;font-weight:800;color:var(--trad-blue);margin-bottom:8px;">想一想：解题第 1 步应该先算什么？</div>
           <div class="options-grid one-col ${lockCls}">
-            ${q.stepChoices.map(s => `<button class="option-btn option-gb" style="font-size:16px;" data-action="ans-word-step" data-val="${escHtml(s)}">${escHtml(s)}</button>`).join("")}
+            ${q.stepChoices.map(s => optBtn("option-btn option-gb", optAttrs(q, `w1:${s}`, false), escHtml(s), `data-action="ans-word-step" data-val="${escHtml(s)}"`, "font-size:16px;")).join("")}
           </div>
         `;
       } else {
@@ -1026,7 +1094,7 @@ window.AppGames = (function () {
           <div class="q-text q-gb-body">${escHtml(q.story)}</div>
           <div style="font-size:13px;font-weight:800;color:var(--trad-green);margin-bottom:8px;">已理清第 1 步：${escHtml(q.stepPrompt)}</div>
           <div class="options-grid ${lockCls}">
-            ${q.finalOptions.map(v => `<button class="option-btn option-gb" data-action="ans-word-final" data-val="${v}">${v}</button>`).join("")}
+            ${q.finalOptions.map(v => optBtn("option-btn option-gb", optAttrs(q, `w2:${v}`, Math.abs(Number(v) - q.finalAns) < 0.001), v, `data-action="ans-word-final" data-val="${v}"`)).join("")}
           </div>
         `;
       }
@@ -1055,7 +1123,7 @@ window.AppGames = (function () {
             <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(q.word + ', ' + q.word2)}" data-slow="1">🐢 慢速听音</button>
           </div>
           <div class="options-grid ${lockCls}">
-            ${q.options.map(o => `<button class="option-btn" style="font-size:26px;font-family:var(--font-title);" data-action="ans-eng-phonics" data-val="${escHtml(o)}">${escHtml(o.toUpperCase() + o)}</button>`).join("")}
+            ${q.options.map(o => optBtn("option-btn", optAttrs(q, `p:${o}`, false), escHtml(o.toUpperCase() + o), `data-action="ans-eng-phonics" data-val="${escHtml(o)}"`, "font-size:26px;font-family:var(--font-title);")).join("")}
           </div>
         `}
       `;
@@ -1074,11 +1142,9 @@ window.AppGames = (function () {
           </div>
           <div style="font-size:13px;color:var(--text-muted);">提示音标：${escHtml(w.phonetic)}</div>
           <div class="options-grid ${lockCls}">
-            ${q.options.map(o => `
-              <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
-                <span class="opt-emoji">${o.emoji}</span>
-                <span class="opt-sub">${escHtml(o.meaning)}</span>
-              </button>`).join("")}
+            ${q.options.map(o => optBtn("option-btn", optAttrs(q, `e:${o.id}`, false),
+              `<span class="opt-emoji">${o.emoji}</span><span class="opt-sub">${escHtml(o.meaning)}</span>`,
+              `data-action="ans-eng-pic" data-id="${o.id}"`)).join("")}
           </div>
         `;
       }
@@ -1097,11 +1163,9 @@ window.AppGames = (function () {
             <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(w.word)}" data-slow="1">🔊 听一下读音提示</button>
           </div>
           <div class="options-grid ${lockCls}">
-            ${q.options.map(o => `
-              <button class="option-btn" data-action="ans-eng-pic" data-id="${o.id}">
-                <span>${escHtml(o.word)}</span>
-                <span class="opt-sub">${escHtml(o.phonetic)}</span>
-              </button>`).join("")}
+            ${q.options.map(o => optBtn("option-btn", optAttrs(q, `e:${o.id}`, false),
+              `<span>${escHtml(o.word)}</span><span class="opt-sub">${escHtml(o.phonetic)}</span>`,
+              `data-action="ans-eng-pic" data-id="${o.id}"`)).join("")}
           </div>
         `;
       }
@@ -1114,8 +1178,8 @@ window.AppGames = (function () {
           <button class="btn btn-mint btn-sm" data-action="speak" data-text="${escHtml(q.prompt)}" data-slow="0">🔊 听句子</button>
           <button class="btn btn-soft btn-sm" data-action="speak" data-text="${escHtml(q.prompt)}" data-slow="1">🐢 慢读</button>
         </div>
-        <div class="options-grid one-col">
-          ${q.options.map(o => `<button class="option-btn" style="font-size:16px;" data-action="ans-eng-dlg" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+        <div class="options-grid one-col ${lockCls}">
+          ${q.options.map(o => optBtn("option-btn", optAttrs(q, `g:${o}`, o === q.answer), escHtml(o), `data-action="ans-eng-dlg" data-val="${escHtml(o)}"`, "font-size:16px;")).join("")}
         </div>
       `;
     } else if (q.type === "eng_spell") {
@@ -1209,19 +1273,25 @@ window.AppGames = (function () {
           </div>
         ` : `
           <div class="options-grid ${lockCls}">
-            ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:28px;" data-action="ans-cn-vocab" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+            ${q.options.map(o => optBtn("option-btn option-gb", optAttrs(q, `v:${o}`, false), escHtml(o), `data-action="ans-cn-vocab" data-val="${escHtml(o)}"`, "font-size:28px;")).join("")}
           </div>
         `}
       `;
     } else if (q.type === "cn_poem") {
+      const hasBlank = /_+/.test(q.prompt);
+      const poemSpeakText = g.awaitNext && hasBlank
+        ? q.prompt.replace(/_+/g, q.answer)
+        : q.prompt.replace(/_+/g, "下一句是什么");
       bodyHtml = `
         <div class="q-top-flex">
           <span class="q-tag" style="background:var(--indigo-soft);color:var(--indigo-dark);">📜 ${escHtml(q.source)} ${rematchBadge}</span>
-          <button class="btn-voice-chip" data-action="speak-cn" data-text="${escHtml(q.prompt.replace(/_+/g, '下一句是什么'))}">🔊 朗读</button>
+          <button class="btn-voice-chip" data-action="speak-cn" data-text="${escHtml(poemSpeakText)}">${g.awaitNext && hasBlank ? "🔊 朗读全句" : "🔊 朗读"}</button>
         </div>
-        <div class="q-text q-gb-body">${escHtml(q.prompt)}</div>
+        <div class="q-text q-gb-body">${g.awaitNext
+          ? escHtml(q.prompt).replace(/_+/, `<span class="q-mask-filled">${escHtml(q.answer)}</span>`)
+          : escHtml(q.prompt)}</div>
         <div class="options-grid one-col ${lockCls}">
-          ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:18px;" data-action="ans-cn-poem" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+          ${q.options.map(o => optBtn("option-btn option-gb", optAttrs(q, `pm:${o}`, o === q.answer), escHtml(o), `data-action="ans-cn-poem" data-val="${escHtml(o)}"`, "font-size:18px;")).join("")}
         </div>
       `;
     } else if (q.type === "cn_poly") {
@@ -1233,7 +1303,7 @@ window.AppGames = (function () {
         <div class="q-text q-gb-body">${highlighted}</div>
         <div style="font-size:13.5px;color:var(--text-muted);margin-bottom:8px;">这句话里「${escHtml(q.char)}」应该读哪个音？</div>
         <div class="options-grid ${lockCls}">
-          ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:23px;" data-action="ans-cn-poly" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+          ${q.options.map(o => optBtn("option-btn option-gb", optAttrs(q, `py:${o}`, o === q.answer), escHtml(o), `data-action="ans-cn-poly" data-val="${escHtml(o)}"`, "font-size:23px;")).join("")}
         </div>
       `;
     } else if (q.type === "cn_garden") {
@@ -1244,7 +1314,7 @@ window.AppGames = (function () {
         </div>
         <div class="q-text q-gb-body" style="white-space:pre-line;">${escHtml(q.q)}</div>
         <div class="options-grid one-col ${lockCls}">
-          ${q.options.map(o => `<button class="option-btn option-gb" style="font-size:16.5px;" data-action="ans-cn-garden" data-val="${escHtml(o)}">${escHtml(o)}</button>`).join("")}
+          ${q.options.map(o => optBtn("option-btn option-gb", optAttrs(q, `cg:${o}`, o === q.answer), escHtml(o), `data-action="ans-cn-garden" data-val="${escHtml(o)}"`, "font-size:16.5px;")).join("")}
         </div>
       `;
     }
@@ -1259,7 +1329,11 @@ window.AppGames = (function () {
         <div style="font-size:14px;font-weight:800;color:var(--text-muted);margin-bottom:8px;text-align:center;">${escHtml(g.title)}</div>
         <div class="game-question-card">
           ${bodyHtml}
-          ${g.hintText ? `<div class="hint-box ${g.hintGood ? "good" : ""}">${escHtml(g.hintText)}</div>` : ""}
+          ${g.hintText ? `<div class="hint-box ${g.hintGood ? "good" : ""}" role="status">${escHtml(g.hintText)}</div>` : ""}
+          ${g.awaitNext ? `
+            <button class="btn btn-primary btn-block" data-action="stage-next" style="margin-top:12px;">
+              ${g.index >= g.questions.length - 1 ? "读懂啦，完成本关 →" : "读懂啦，下一题 →"}
+            </button>` : ""}
         </div>
       </div>
     `;
@@ -1415,6 +1489,7 @@ window.AppGames = (function () {
     activeGame.questionStartAt = Date.now();
     activeGame.hintText = "";
     activeGame.hintGood = false;
+    activeGame.awaitNext = false;
     activeGame.locked = false;
     renderStage();
   }
@@ -1463,6 +1538,7 @@ window.AppGames = (function () {
       return;
     }
 
+    if (g.awaitNext) return;
     if (Date.now() < (g.pausedUntil || 0)) return;
 
     if (action === "spell-hint") {
@@ -1479,32 +1555,70 @@ window.AppGames = (function () {
       return;
     }
 
-    // 1. 九九乘法
-    if (action === "ans-mul") {
-      const val = Number(btn.getAttribute("data-val"));
+    // 1. 九九乘法（数字键盘回忆作答：1位数即判，2位数显式点「确定提交」防手滑清空 goodDays）
+    function submitMulAnswer() {
+      const val = Number(q.input);
       const elapsed = Date.now() - g.questionStartAt;
       const mx = Math.min(q.a, q.b), my = Math.max(q.a, q.b);
       if (val === q.answer) {
-        btn.classList.add("correct");
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        window.AppStore.recordMulAttempt(q.a, q.b, !g.hadWrongOnCurrent, elapsed);
+        const clean = !g.hadWrongOnCurrent;
+        recordOriginalFirstTry(g, q, clean);
+        window.AppStore.recordMulAttempt(q.a, q.b, clean, elapsed);
         if (window.LearningEngine) {
-          const r = g.hadWrongOnCurrent ? 2 : (elapsed <= 3000 ? 4 : 3);
+          const r = clean ? (elapsed <= 4500 ? 4 : 3) : 2;
           window.LearningEngine.reviewNode(`mul:${mx}x${my}`, r, { subject: "math", label: `${mx}×${my}`, unit: 6, mode: "math_mul" });
         }
-        g.hintText = elapsed <= 3000 ? `⚡ 太快了！${q.a} × ${q.b} = ${q.answer}（已涂成绿灯！）` : `🌟 答对啦！${q.a} × ${q.b} = ${q.answer}`;
+        const rec = window.AppStore.getState().mulMatrix[`${mx}x${my}`];
+        g.hintText = !clean
+          ? `🌟 改对啦！${q.a} × ${q.b} = ${q.answer}，这句口诀明天还会再考你一次`
+          : rec && rec.status === "green"
+            ? `⚡ ${q.a} × ${q.b} = ${q.answer}！两天都又快又准，这格亮绿灯啦！`
+            : elapsed <= 4500
+              ? `⚡ 又快又准！${q.a} × ${q.b} = ${q.answer}（换一天再答对就亮绿灯）`
+              : `🌟 答对啦！${q.a} × ${q.b} = ${q.answer}，下次争取 4.5 秒内想出来`;
         g.hintGood = true;
         renderStage();
+        // 口诀练的是「流利度」，保留自动跳题节奏
         advanceNext();
       } else {
-        btn.classList.add("wrong");
         window.AppSound.playWrong();
-        window.AppStore.recordMulAttempt(q.a, q.b, false, elapsed);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`mul:${mx}x${my}`, 1, { subject: "math", label: `${mx}×${my}`, unit: 6, mode: "math_mul" });
+        const wrongVal = q.input;
+        q.input = "";
+        // 同一道题多次按错只记 1 次遗忘，避免记忆稳定度被一道题连续打穿
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordMulAttempt(q.a, q.b, false, elapsed);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`mul:${mx}x${my}`, 1, { subject: "math", label: `${mx}×${my}`, unit: 6, mode: "math_mul" });
+          }
         }
-        handleWrongWithGuard(q, q.tip, 10);
+        handleWrongWithGuard(q, `你刚才按了 ${wrongVal}，差一点点！${q.tip}`, 10);
+        if (g.wrongTriesOnCurrent === 1 && !String(g.hintText).includes(wrongVal)) {
+          g.hintText = `你刚才按了 ${wrongVal}。${g.hintText}`;
+          renderStage();
+        }
+      }
+    }
+    if (action === "mul-clear") {
+      q.input = "";
+      renderStage();
+      return;
+    }
+    if (action === "mul-submit") {
+      const digits = String(q.answer).length;
+      if (!q.input || q.input.length < digits) return;
+      submitMulAnswer();
+      return;
+    }
+    if (action === "mul-digit") {
+      const digits = String(q.answer).length;
+      if ((q.input || "").length >= digits) return;
+      q.input = ((q.input || "") + btn.getAttribute("data-val")).slice(0, digits);
+      if (digits === 1) {
+        submitMulAnswer();
+      } else {
+        window.AppSound.playClick();
+        renderStage();
       }
       return;
     }
@@ -1523,7 +1637,7 @@ window.AppGames = (function () {
         g.hintGood = true;
         q.stepIdx += 1;
         if (q.stepIdx >= q.steps.length) {
-          if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+          recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
           g.hintText = `🎉 整道竖式算对啦！${q.a} ${q.op} ${q.b} = ${q.answer}`;
           renderStage();
           advanceNext();
@@ -1532,9 +1646,21 @@ window.AppGames = (function () {
         }
       } else {
         window.AppSound.playWrong();
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(`${q.a} ${q.op} ${q.b}`, `${step.pName}填错`, step.explain);
         g.hadWrongOnCurrent = true;
-        window.AppStore.recordMathWrong(`${q.a} ${q.op} ${q.b}`, `${step.pName}填错`, step.explain);
-        g.hintText = `💡 别急，看这里 → ${step.explain}，再按正确的数字吧！`;
+        q._stepWrong = q._stepWrong || {};
+        q._stepWrong[q.stepIdx] = (q._stepWrong[q.stepIdx] || 0) + 1;
+        if (q._stepWrong[q.stepIdx] === 1) {
+          // 门控提示 L1：只指方向不给数字，让她自己再算一次
+          const cue = q.op === "+"
+            ? (step.carryIn ? "别忘了加上后一位进上来的小 1" : "两个数相加，满 10 要向前一位进 1")
+            : q.op === "-"
+              ? (step.borrowIn ? "这一位已经被后一位借走了 1，先减掉它" : "上面的数不够减时，要向前一位借 1 当 10")
+              : (step.carryIn ? "乘完别忘了加上进上来的数" : "用这一位乘下面的数，满几十就进几");
+          g.hintText = `💡 再算一次${step.pName}：${cue}。`;
+        } else {
+          g.hintText = `💡 一起拆开看 → ${step.explain}，再按正确的数字吧！`;
+        }
         g.hintGood = false;
         renderStage();
       }
@@ -1546,18 +1672,13 @@ window.AppGames = (function () {
       const val = Number(btn.getAttribute("data-val"));
       if (val === q.answer) {
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        g.hintText = `🌟 真棒！${q.a} ÷ ${q.b} = ${q.answer}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
+        showExplainAndWait(`🌟 真棒！${q.a} ÷ ${q.b} = ${q.answer}。${q.tip.replace(/^拆分小魔法：/, "拆分想法：")}`);
       } else {
         window.AppSound.playWrong();
-        g.hadWrongOnCurrent = true;
-        window.AppStore.recordMathWrong(`${q.a} ÷ ${q.b}`, "两位数除法", q.tip);
-        g.hintText = q.tip;
-        g.hintGood = false;
-        renderStage();
+        markWrong(q, `d:${val}`);
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(`${q.a} ÷ ${q.b}`, "两位数除法", q.tip);
+        handleWrongWithGuard(q, q.tip, 10);
       }
       return;
     }
@@ -1568,13 +1689,15 @@ window.AppGames = (function () {
       if (val === q.firstStep) {
         window.AppSound.playCorrect();
         q.stage = 2;
-        g.hintText = `✅ 对啦！先算 ${q.firstStep} = ${q.firstVal}，现在算出最终结果！`;
+        g.wrongTriesOnCurrent = 0;
+        g.hintText = `✅ 顺序对啦！先算 ${q.firstStep}，在草稿纸上算出它，再算最终结果！`;
         g.hintGood = true;
         renderStage();
       } else {
         window.AppSound.playWrong();
+        markWrong(q, `s1:${val}`);
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(q.expr, "混合运算顺序", q.tip);
         g.hadWrongOnCurrent = true;
-        window.AppStore.recordMathWrong(q.expr, "混合运算顺序", q.tip);
         g.hintText = `💡 运算规则口诀：有小括号先算括号里，没括号先乘除后加减！再选一次先算哪一步？`;
         g.hintGood = false;
         renderStage();
@@ -1586,18 +1709,13 @@ window.AppGames = (function () {
       const val = Number(btn.getAttribute("data-val"));
       if (val === q.finalVal) {
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        g.hintText = `🎉 完全正确！${q.expr} = ${q.finalVal}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
+        showExplainAndWait(`🎉 完全正确！${q.tip}`);
       } else {
         window.AppSound.playWrong();
-        g.hadWrongOnCurrent = true;
-        window.AppStore.recordMathWrong(q.expr, "混合运算计算", q.tip);
-        g.hintText = `💡 ${q.tip}`;
-        g.hintGood = false;
-        renderStage();
+        markWrong(q, `s2:${val}`);
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(q.expr, "混合运算计算", q.tip);
+        handleWrongWithGuard(q, q.tip, q.expr.length);
       }
       return;
     }
@@ -1607,14 +1725,12 @@ window.AppGames = (function () {
       const val = btn.getAttribute("data-val");
       if (val === q.answer) {
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        g.hintText = `🌟 答对啦！${q.hint}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
+        showExplainAndWait(`🌟 答对啦！${q.hint}`);
       } else {
         window.AppSound.playWrong();
-        window.AppStore.recordMathWrong(q.q.slice(0, 18), q.unit, q.hint);
+        markWrong(q, `m:${val}`);
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(q.q.slice(0, 18), q.unit, q.hint);
         handleWrongWithGuard(q, q.hint, q.q.length);
       }
       return;
@@ -1626,14 +1742,16 @@ window.AppGames = (function () {
       if (val === q.stepPrompt) {
         window.AppSound.playCorrect();
         q.stage = 2;
+        g.wrongTriesOnCurrent = 0;
         g.hintText = `✅ 思路超清晰！接着算出最终答案吧！`;
         g.hintGood = true;
         renderStage();
       } else {
         window.AppSound.playWrong();
+        markWrong(q, `w1:${val}`);
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(q.unitLabel, "两步应用题思路", q.tip);
         g.hadWrongOnCurrent = true;
-        window.AppStore.recordMathWrong(q.unitLabel, "两步应用题思路", q.tip);
-        g.hintText = `💡 慢慢读一遍题目，想想最后要求什么？先算中间量：${q.stepPrompt}`;
+        g.hintText = `💡 慢慢读一遍题目，想想问题最后要求什么？要先知道哪个中间的数？`;
         g.hintGood = false;
         renderStage();
       }
@@ -1644,18 +1762,13 @@ window.AppGames = (function () {
       const val = Number(btn.getAttribute("data-val"));
       if (Math.abs(val - q.finalAns) < 0.001) {
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        g.hintText = `🎉 完全正确！${q.tip}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
+        showExplainAndWait(`🎉 完全正确！${q.tip}。考试时别忘了写单位和“答：”`);
       } else {
         window.AppSound.playWrong();
-        g.hadWrongOnCurrent = true;
-        window.AppStore.recordMathWrong(q.unitLabel, "两步应用题计算", q.tip);
-        g.hintText = `💡 再算一下：${q.tip}`;
-        g.hintGood = false;
-        renderStage();
+        markWrong(q, `w2:${val}`);
+        if (!g.hadWrongOnCurrent) window.AppStore.recordMathWrong(q.unitLabel, "两步应用题计算", q.tip);
+        handleWrongWithGuard(q, `再算一下：${q.tip}`, q.story.length);
       }
       return;
     }
@@ -1667,7 +1780,7 @@ window.AppGames = (function () {
       if (val === q.target) {
         q.solved = true;
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
         g.hintText = "";
         g.hintGood = true;
         renderStage();
@@ -1678,6 +1791,7 @@ window.AppGames = (function () {
         }, 200);
       } else {
         window.AppSound.playWrong();
+        markWrong(q, `p:${val}`);
         g.hadWrongOnCurrent = true;
         window.AppSound.speakEnglish(`${q.word}, ${q.word2}`, true);
         g.hintText = `💡 仔细听慢速发音：${q.word} / ${q.word2}（${q.sound}），再选一次！`;
@@ -1695,7 +1809,7 @@ window.AppGames = (function () {
       if (id === w.id) {
         q.solved = true;
         window.AppSound.playCorrect();
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
         window.AppStore.recordEngAttempt(w.id, !g.hadWrongOnCurrent);
         if (window.LearningEngine) {
           window.LearningEngine.reviewNode(`eng:${w.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "english", label: `${w.word}(${w.meaning})`, unit: w.unit, mode: "eng_listen" });
@@ -1710,9 +1824,12 @@ window.AppGames = (function () {
         }, 240);
       } else {
         window.AppSound.playWrong();
-        window.AppStore.recordEngAttempt(w.id, false);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`eng:${w.id}`, 1, { subject: "english", label: `${w.word}(${w.meaning})`, unit: w.unit, mode: "eng_listen" });
+        markWrong(q, `e:${id}`);
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordEngAttempt(w.id, false);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`eng:${w.id}`, 1, { subject: "english", label: `${w.word}(${w.meaning})`, unit: w.unit, mode: "eng_listen" });
+          }
         }
         window.AppSound.speakEnglish(w.word, true);
         // 柔和 1.5 秒防连续狂点锁，强迫耳朵听完这遍慢速读音
@@ -1734,13 +1851,11 @@ window.AppGames = (function () {
       if (val === q.answer) {
         window.AppSound.playCorrect();
         window.AppSound.speakEnglish(q.answer, false);
-        if (!g.hadWrongOnCurrent) g.firstTryCorrect += 1;
-        g.hintText = `💬 太地道啦！回答：${q.answer}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        recordOriginalFirstTry(g, q, !g.hadWrongOnCurrent);
+        showExplainAndWait(`💬 太地道啦！“${q.prompt}” → “${q.answer}” 跟着读一遍再点下一题～`);
       } else {
         window.AppSound.playWrong();
+        markWrong(q, `g:${val}`);
         g.hadWrongOnCurrent = true;
         g.hintText = `💡 对方问的是「${q.promptCn}」，想想应该怎么接话？`;
         g.hintGood = false;
@@ -1768,8 +1883,9 @@ window.AppGames = (function () {
           q.solved = true;
           window.AppSound.playCorrect();
           const cleanPass = !g.hadWrongOnCurrent && !q.usedScaffold;
-          if (cleanPass) g.firstTryCorrect += 1;
-          window.AppStore.recordEngAttempt(q.wordObj.id, cleanPass);
+          recordOriginalFirstTry(g, q, cleanPass);
+          // 拼错时已记过一次错，这里不重复扣；只靠提示拼完（没拼错）也要记为未掌握
+          if (cleanPass || !g.hadWrongOnCurrent) window.AppStore.recordEngAttempt(q.wordObj.id, cleanPass);
           if (window.LearningEngine) {
             window.LearningEngine.reviewNode(`eng:${q.wordObj.id}`, cleanPass ? 3 : 2, {
               subject: "english",
@@ -1800,17 +1916,19 @@ window.AppGames = (function () {
       } else {
         // 逐位实时拦截错误字母（绝不让孩子乱点凑齐 5 个）
         window.AppSound.playWrong();
-        g.hadWrongOnCurrent = true;
         q.slotWrongCount = (q.slotWrongCount || 0) + 1;
-        window.AppStore.recordEngAttempt(q.wordObj.id, false);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`eng:${q.wordObj.id}`, 1, {
-            subject: "english",
-            label: `${q.wordObj.word}(${q.wordObj.meaning})`,
-            unit: q.wordObj.unit,
-            mode: "eng_spell"
-          });
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordEngAttempt(q.wordObj.id, false);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`eng:${q.wordObj.id}`, 1, {
+              subject: "english",
+              label: `${q.wordObj.word}(${q.wordObj.meaning})`,
+              unit: q.wordObj.unit,
+              mode: "eng_spell"
+            });
+          }
         }
+        g.hadWrongOnCurrent = true;
         if (q.slotWrongCount >= 2) {
           // 同一格连错 2 次 → 乱点熔断，切换为自然拼读示范跟拼模式 + 安排回马枪
           q.scaffActive = true;
@@ -1837,7 +1955,7 @@ window.AppGames = (function () {
         q.solved = true;
         window.AppSound.playCorrect();
         if (!g.hadWrongOnCurrent) {
-          g.firstTryCorrect += 1;
+          recordOriginalFirstTry(g, q, true);
           window.AppStore.clearCnWrong(q.id);
         }
         if (window.LearningEngine) {
@@ -1854,9 +1972,12 @@ window.AppGames = (function () {
         }, 200);
       } else {
         window.AppSound.playWrong();
-        window.AppStore.recordCnWrong(q.id, `${q.word}(${q.pinyin})`, q.target, q.hint);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: q.word, unit: q.unit, mode: "cn_vocab" });
+        markWrong(q, `v:${val}`);
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordCnWrong(q.id, `${q.word}(${q.pinyin})`, q.target, q.hint);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: q.word, unit: q.unit, mode: "cn_vocab" });
+          }
         }
         handleWrongWithGuard(q, q.hint, 12);
       }
@@ -1869,21 +1990,21 @@ window.AppGames = (function () {
       if (val === q.answer) {
         window.AppSound.playCorrect();
         if (!g.hadWrongOnCurrent) {
-          g.firstTryCorrect += 1;
+          recordOriginalFirstTry(g, q, true);
           window.AppStore.clearCnWrong(q.id);
         }
         if (window.LearningEngine) {
           window.LearningEngine.reviewNode(`cn:${q.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "chinese", label: q.source, unit: q.unit, mode: "cn_poem" });
         }
-        g.hintText = `📜 诗句接对啦！${q.answer}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        showExplainAndWait(`📜 接对啦！${q.hint}。小声把整句读一遍再点下一题～`);
       } else {
         window.AppSound.playWrong();
-        window.AppStore.recordCnWrong(q.id, q.source, q.answer, q.hint);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: q.source, unit: q.unit, mode: "cn_poem" });
+        markWrong(q, `pm:${val}`);
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordCnWrong(q.id, q.source, q.answer, q.hint);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: q.source, unit: q.unit, mode: "cn_poem" });
+          }
         }
         handleWrongWithGuard(q, q.hint, q.prompt.length);
       }
@@ -1896,21 +2017,21 @@ window.AppGames = (function () {
       if (val === q.answer) {
         window.AppSound.playCorrect();
         if (!g.hadWrongOnCurrent) {
-          g.firstTryCorrect += 1;
+          recordOriginalFirstTry(g, q, true);
           window.AppStore.clearCnWrong(q.id);
         }
         if (window.LearningEngine) {
           window.LearningEngine.reviewNode(`cn:${q.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "chinese", label: `多音字「${q.char}」`, unit: q.unit, mode: "cn_poly" });
         }
-        g.hintText = `✅ 读音准确！${q.hint}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        showExplainAndWait(`✅ 读音准确！${q.hint}`);
       } else {
         window.AppSound.playWrong();
-        window.AppStore.recordCnWrong(q.id, `多音字「${q.char}」`, q.answer, q.hint);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: `多音字「${q.char}」`, unit: q.unit, mode: "cn_poly" });
+        markWrong(q, `py:${val}`);
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordCnWrong(q.id, `多音字「${q.char}」`, q.answer, q.hint);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: `多音字「${q.char}」`, unit: q.unit, mode: "cn_poly" });
+          }
         }
         handleWrongWithGuard(q, q.hint, q.sentence.length);
       }
@@ -1923,21 +2044,21 @@ window.AppGames = (function () {
       if (val === q.answer) {
         window.AppSound.playCorrect();
         if (!g.hadWrongOnCurrent) {
-          g.firstTryCorrect += 1;
+          recordOriginalFirstTry(g, q, true);
           window.AppStore.clearCnWrong(q.id);
         }
         if (window.LearningEngine) {
           window.LearningEngine.reviewNode(`cn:${q.id}`, g.hadWrongOnCurrent ? 2 : 3, { subject: "chinese", label: q.tag, unit: q.unit, mode: "cn_garden" });
         }
-        g.hintText = `🌿 太棒啦！${q.hint}`;
-        g.hintGood = true;
-        renderStage();
-        advanceNext();
+        showExplainAndWait(`🌿 太棒啦！${q.hint}`);
       } else {
         window.AppSound.playWrong();
-        window.AppStore.recordCnWrong(q.id, q.tag, q.answer, q.hint);
-        if (window.LearningEngine) {
-          window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: q.tag, unit: q.unit, mode: "cn_garden" });
+        markWrong(q, `cg:${val}`);
+        if (!g.hadWrongOnCurrent) {
+          window.AppStore.recordCnWrong(q.id, q.tag, q.answer, q.hint);
+          if (window.LearningEngine) {
+            window.LearningEngine.reviewNode(`cn:${q.id}`, 1, { subject: "chinese", label: q.tag, unit: q.unit, mode: "cn_garden" });
+          }
         }
         handleWrongWithGuard(q, q.hint, q.q.length);
       }
@@ -1978,8 +2099,11 @@ window.AppGames = (function () {
   }
 
   function renderComplete(overlay) {
-    window.AppSound.playCelebrate();
     const g = activeGame;
+    // 防重复结算：任何延迟回调再次触发 renderStage 时不会二次发星星和贴纸
+    if (g.completed) return;
+    g.completed = true;
+    window.AppSound.playCelebrate();
     const st = window.AppStore.getState();
 
     if (g.singlePractice) {
@@ -2004,10 +2128,23 @@ window.AppGames = (function () {
       return;
     }
 
-    const perfect = g.firstTryCorrect === g.questions.length;
-    const earned = perfect ? 3 : 2;
-    const res = window.AppStore.recordRoundComplete(g.subject, earned, 4);
+    // 分子分母统一只计原始题（排除回马枪），四处（星星/贴纸/7天趋势/完成页）严格同口径
+    const total = g.origTotal || g.questions.length;
+    const perfect = g.firstTryCorrect >= total;
+    const acc = total ? g.firstTryCorrect / total : 0;
+    const earned = window.AppStore.starsForAccuracy(g.firstTryCorrect, total);
+    const res = window.AppStore.recordRoundComplete(g.subject, earned, 4, {
+      firstTry: g.firstTryCorrect,
+      total,
+      allowSticker: acc >= 0.6
+    });
     const actualStars = typeof res.grantedStars === "number" ? res.grantedStars : earned;
+    // 成长型反馈：夸努力和方法，不夸“聪明”；低正确率时告诉她错题去了哪里
+    const coachLine = acc >= 0.9
+      ? "几乎每题都是第一次就想对的，这才是真本事！"
+      : acc >= 0.6
+        ? "大部分题一次就想对了。答错的题已经放进「记忆急救站」，过两天再考你一次！"
+        : "今天的题有点难，没关系！错题都记下来了，明天在「记忆急救站」再挑战一次会更稳。";
 
     overlay.innerHTML = `
       <div class="game-container">
@@ -2015,8 +2152,10 @@ window.AppGames = (function () {
           <div style="font-size:52px;">${perfect ? "👑" : "🎉"}</div>
           <h2 style="margin:6px 0;">${escHtml(st.childName)}闯关成功！</h2>
           <div style="font-size:14px;color:var(--text-muted);margin-bottom:10px;">
-            一次答对 ${g.firstTryCorrect} / ${g.questions.length} 题 · ${actualStars > 0 ? `获得 <strong>+${actualStars} 颗星星 ★</strong>` : `<strong>今日星星已攒满（${res.earnedToday}/${res.cap} ★）</strong>`}
+            一次答对 ${g.firstTryCorrect} / ${total} 题 · ${actualStars > 0 ? `获得 <strong>+${actualStars} 颗星星 ★</strong>` : `<strong>今日星星已攒满（${res.earnedToday}/${res.cap} ★）</strong>`}
           </div>
+          <div class="hint-box ${acc >= 0.6 ? "good" : ""}" style="text-align:center;margin:0 0 10px;">${escHtml(coachLine)}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">星星规则：一次答对 9 成以上 3 ★ · 6 成以上 2 ★ · 其余 1 ★</div>
           ${res.capped ? `
             <div class="hint-box" style="text-align:center;margin-bottom:10px;">
               ✨ 今天的小星星已经全部攒满（${res.earnedToday}/${res.cap} ★）！继续练习还能领贴纸长本事，明天再来攒新星星哦。
@@ -2030,11 +2169,12 @@ window.AppGames = (function () {
               <div style="font-size:13px;font-weight:800;color:var(--peach-dark);">🎁 拆开盲盒！获得全新安静书贴纸</div>
               ${res.newSticker.svg}
               <div style="font-size:16px;font-weight:900;">「${escHtml(res.newSticker.name)}」</div>
-            </div>` : `
-            <div class="hint-box good" style="text-align:center;">✨ 你已经集齐全部 28 张安静书贴纸啦，超级厉害！</div>`}
+            </div>` : res.stickerWithheld ? `
+            <div class="hint-box" style="text-align:center;">🎁 贴纸盲盒要「一次答对 6 成以上」才能拆哦，下一关慢慢读题试试！</div>` : `
+            <div class="hint-box good" style="text-align:center;">✨ 你已经集齐全部安静书贴纸啦，超级厉害！</div>`}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;">
             <button class="btn btn-soft" id="btn-back-home">继续闯关</button>
-            <button class="btn btn-peach" id="btn-go-book">看看新贴纸 ✨</button>
+            <button class="btn btn-peach" id="btn-go-book">${res.newSticker ? "看看新贴纸 ✨" : "去贴纸册看看"}</button>
           </div>
         </div>
       </div>
@@ -2078,8 +2218,8 @@ window.AppGames = (function () {
     return `
       <div class="mul-heatmap">${cells.join("")}</div>
       <div class="legend-row">
-        <span><i class="legend-dot" style="background:#D7F5EB;border:1px solid #76D1B8;"></i>秒答掌握</span>
-        <span><i class="legend-dot" style="background:#FFF0C7;border:1px solid #F2C14E;"></i>偏慢需巩固</span>
+        <span><i class="legend-dot" style="background:#D7F5EB;border:1px solid #76D1B8;"></i>两天都流利＝掌握</span>
+        <span><i class="legend-dot" style="background:#FFF0C7;border:1px solid #F2C14E;"></i>会了待巩固</span>
         <span><i class="legend-dot" style="background:#FFE0E3;border:1px solid #F08A93;"></i>红灯易错</span>
         <span><i class="legend-dot" style="background:#F6F1EA;border:1px solid #EAE0D2;"></i>未测</span>
       </div>

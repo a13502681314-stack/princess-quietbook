@@ -19,8 +19,66 @@ window.AppWriting = (function () {
   let draftParagraphs = ["", "", "", ""];
   let draftPickedCard = [-1, -1, -1, -1];
   let draftEdited = [false, false, false, false];
+  let borrowedStep = [false, false, false, false]; // 每段最多借 1 次开头，借完置灰防重复追加/删了再借
   let savedEssayId = null;
   let viewingEssayId = null;
+  let showModels = false; // 范文默认收起：先自己想，卡住了再看
+  let bubbleOwn = "";     // 吹泡泡最后一步：孩子自己写的扩句
+
+  // 吹泡泡第 4 步纯通用五感起手胶囊（严格 ≤4 字且不含场景词，只帮消空白恐惧不替代造句）
+  const BUBBLE_STARTERS = ["我看见", "我听见", "它好像", "我心里"];
+
+  function isCopyHeavy(segLen, segOwn) {
+    return segLen >= 25 && (segLen - segOwn) > 15 && segOwn / segLen < 0.5;
+  }
+
+  // 目标字数：三上习作以 200 字「自己写」为达标，300 字为挑战（第二学段 300 字是四年级末要求）
+  const OWN_GOAL = 200;
+  const OWN_CHALLENGE = 300;
+
+  // 每段的「句式小梯子」：只给开头，不给内容，内容必须是她自己的
+  const STARTERS = [
+    ["我想向大家介绍", "你知道吗？", "在我的身边，有"],
+    ["我仔细一看，", "它就像", "我听见", "我闻到"],
+    ["最有意思的是", "有一次，", "那时候，我心里"],
+    ["我真喜欢", "从那以后，我明白了", "我真希望"]
+  ];
+
+  function cleanText(t) {
+    return String(t || "").replace(/\s+/g, "");
+  }
+
+  // 「自己写的字」：与任何一篇范文连续重合 6 个字及以上的片段视为照抄，其余算原创
+  function computeOwnChars(text, refs) {
+    const t = cleanText(text);
+    if (!t) return 0;
+    const W = 6;
+    const refStr = (refs || []).map(cleanText).join("|");
+    const covered = new Uint8Array(t.length);
+    for (let i = 0; i + W <= t.length; i++) {
+      if (refStr.indexOf(t.substr(i, W)) >= 0) {
+        for (let k = i; k < i + W; k++) covered[k] = 1;
+      }
+    }
+    let own = 0;
+    for (let i = 0; i < t.length; i++) if (!covered[i]) own += 1;
+    return own;
+  }
+
+  function promptRefs(p) {
+    return (p && p.steps ? p.steps : []).reduce((acc, st) => acc.concat(st.cards || []), []);
+  }
+
+  function getOwnDraftChars() {
+    const refs = promptRefs(activePrompt);
+    return draftParagraphs.reduce((sum, para) => sum + computeOwnChars(para, refs), 0);
+  }
+
+  // 借开头：只取范文第一个小分句的前 12 个字，作为起笔的脚手架
+  function borrowOpening(cardText) {
+    const first = String(cardText || "").split(/[，。！？；,]/)[0] || "";
+    return first.slice(0, 12) + (first.length > 12 ? "" : "，");
+  }
 
   function escHtml(s) {
     return String(s == null ? "" : s)
@@ -144,6 +202,7 @@ window.AppWriting = (function () {
     if (activeTab === "bubbles") {
       bubbleIdx = pickSmartBubbleIndex(-1);
       bubblePicks = [null, null, null];
+      bubbleOwn = "";
     }
     if (initialTab === "prompts" && initialUnit && initialUnit > 0) {
       const found = (window.APP_DATA.writingPrompts || []).find(p => p.unit === Number(initialUnit));
@@ -154,12 +213,14 @@ window.AppWriting = (function () {
 
   function startPrompt(promptObj) {
     activePrompt = promptObj;
+    showModels = false;
     activeStep = 0;
     draftTitle = promptObj.defaultTitle;
     draftWeather = "晴";
     draftParagraphs = ["", "", "", ""];
     draftPickedCard = [-1, -1, -1, -1];
     draftEdited = [false, false, false, false];
+    borrowedStep = [false, false, false, false];
     savedEssayId = null;
   }
 
@@ -168,7 +229,8 @@ window.AppWriting = (function () {
   }
 
   function hasAnyOriginalEdit() {
-    return draftEdited.some(Boolean);
+    const total = getTotalDraftChars();
+    return total > 0 && getOwnDraftChars() / total >= 0.7;
   }
 
   function render() {
@@ -262,7 +324,7 @@ window.AppWriting = (function () {
 
     return `
       <div class="writing-intro-strip bubble-intro-row">
-        <div><strong>看大图吹泡泡：</strong>仔细看照片光影与细节，点 3 步卡片把短句吹成 80+ 字好段！</div>
+        <div><strong>看大图吹泡泡：</strong>先点 3 步卡片，看看短句怎样变长；最后轮到你，用自己的话吹一个泡泡！</div>
         <button class="quest-rotate-btn" id="wb-random-topic" type="button">🎲 随机换一图</button>
       </div>
 
@@ -313,12 +375,12 @@ window.AppWriting = (function () {
           ${combined ? `
             <div class="bubble-result-actions">
               <button class="btn btn-soft btn-sm" id="wb-speak-compare">🔊 朗读对比</button>
-              ${allPicked && !alreadyClaimed ? `<button class="btn btn-gold btn-sm foil-shimmer" id="wb-claim-star">拆贴纸盲盒 +2 ★</button>` : ""}
               ${allPicked && alreadyClaimed ? `<span class="state-stamp done">今日已领奖</span>` : ""}
               <button class="btn btn-soft btn-sm" id="wb-next-topic">换下一张图 →</button>
             </div>
           ` : ""}
         </div>
+
       </div>
 
       <div class="bubble-steps-list">
@@ -342,6 +404,18 @@ window.AppWriting = (function () {
           </div>
         `).join("")}
       </div>
+
+        ${allPicked ? `
+      <div class="bubble-own-card">
+        <div class="bubble-step-title"><span>✍️ 第 4 步 · 轮到你吹泡泡</span>${alreadyClaimed ? `<span class="state-stamp done">已领奖</span>` : ""}</div>
+        <div class="cog-sub-note" style="margin-bottom:6px;">学着上面的样子，用<strong>你自己的话</strong>把「${escHtml(cur.boring)}」写长一点（不想打字？点手机键盘上的 🎤 直接说！）。</div>
+        <div class="goodword-chips" style="margin-bottom:8px;">
+          ${BUBBLE_STARTERS.map(t => `<button type="button" class="goodword-chip starter-chip" data-wb-starter="${escHtml(t)}">${escHtml(t)}…</button>`).join("")}
+        </div>
+        <textarea class="form-input" id="wb-own-input" rows="3" placeholder="点上面小词起个头，再用你自己的话写一两句看到、听到或心里想的细节～">${escHtml(bubbleOwn)}</textarea>
+        <div class="wr-own-note" id="wb-own-note">${bubbleOwn ? `已写 ${countChars(bubbleOwn)} 字` : "写满 " + (boringLen + 8) + " 字、并且是自己的句子，就能拆盲盒"}</div>
+        ${!alreadyClaimed ? `<button class="btn btn-gold btn-sm foil-shimmer btn-block" id="wb-claim-star" style="margin-top:8px;">我写好啦 · 拆贴纸盲盒 +2 ★</button>` : ""}
+      </div>` : ""}
     `;
   }
 
@@ -351,7 +425,7 @@ window.AppWriting = (function () {
     const bandTones = ["tone-cn", "tone-math", "tone-eng", "tone-gold"];
     return `
       <div class="writing-intro-strip">
-        <strong>零空白恐惧：</strong>严格同步 2024 三上语文全部 8 篇习作。每单元配专属绘本插图与 4 步灵感积木，<strong>3 分钟稳出 300+ 字宣纸佳作</strong>！
+        <strong>怎么写不发愁：</strong>每篇分 4 段，每段先想一个小问题，再用自己的话写 2~4 句。卡住了可以看范文学方法、借一个开头，但<strong>星星只奖励你自己写的字</strong>！
       </div>
 
       <div class="prompt-grid">
@@ -384,18 +458,21 @@ window.AppWriting = (function () {
   // ---- 玩法 B-2：4 步积木搭出 300 字 + 东方宣纸稿纸生成 ----
   function renderPromptBuilderView() {
     const p = activePrompt;
-    const totalChars = getTotalDraftChars();
-    const pct = Math.min(100, Math.round((totalChars / 300) * 100));
-    const reached300 = totalChars >= 300;
-    const all4Filled = draftParagraphs.every(x => countChars(x) >= 12);
-
     if (activeStep === 4) {
       return renderManuscriptPreview();
     }
+    const totalChars = getTotalDraftChars();
+    const ownChars = getOwnDraftChars();
+    const pct = Math.min(100, Math.round((ownChars / OWN_GOAL) * 100));
+    const reached = ownChars >= OWN_GOAL;
+    const all4Filled = draftParagraphs.every(x => countChars(x) >= 8);
+    const refs = promptRefs(p);
 
     const curStep = p.steps[activeStep];
     const curText = draftParagraphs[activeStep] || "";
     const curLen = countChars(curText);
+    const curOwn = computeOwnChars(curText, refs);
+    const copyHeavy = isCopyHeavy(curLen, curOwn);
 
     return `
       <div class="wr-subbar">
@@ -406,15 +483,16 @@ window.AppWriting = (function () {
         </div>
       </div>
 
-      <!-- 实时 300 字充能能量条 -->
-      <div class="wordcount-meter ${reached300 ? "is-full" : ""}">
+      <!-- 原创字数充能条：只数她自己写的字 -->
+      <div class="wordcount-meter ${reached ? "is-full" : ""}">
         <div class="wordcount-top">
-          <span class="wordcount-label">${reached300 ? "★ 太棒啦！已超过 300 字目标" : "300 字魔法充能条"}</span>
-          <span class="wordcount-val">${totalChars} / 300 字</span>
+          <span class="wordcount-label">${ownChars >= OWN_CHALLENGE ? "★ 挑战成功！自己写了 300 字" : reached ? "★ 达标啦！想挑战 300 字吗？" : "自己写的字"}</span>
+          <span class="wordcount-val" id="wr-own-val">${ownChars} / ${OWN_GOAL} 字</span>
         </div>
         <div class="wordcount-track">
-          <div class="wordcount-fill" style="width:${pct}%;"></div>
+          <div class="wordcount-fill" id="wr-own-fill" style="width:${pct}%;"></div>
         </div>
+        <div class="wr-meter-sub" id="wr-meter-sub">全文 ${totalChars} 字 · 和范文连续 6 个字一样的部分不算“自己写的”</div>
       </div>
 
       <div class="writing-method-tip">${escHtml(p.methodTip)}</div>
@@ -430,10 +508,9 @@ window.AppWriting = (function () {
         </div>
       ` : ""}
 
-      <!-- 4 步进度标签 -->
       <div class="wr-step-tabs">
         ${p.steps.map((_, idx) => {
-          const filled = countChars(draftParagraphs[idx]) >= 12;
+          const filled = countChars(draftParagraphs[idx]) >= 8;
           return `
             <button class="wr-step-tab ${idx === activeStep ? "active" : ""} ${filled ? "filled" : ""}" data-jump-step="${idx}">
               第 ${idx + 1} 段${filled ? " ✓" : ""}
@@ -447,30 +524,15 @@ window.AppWriting = (function () {
           <div class="wr-step-name">${escHtml(curStep.stepTitle)}</div>
           <span class="wr-seg-count">本段 ${curLen} 字</span>
         </div>
-        <div class="wr-step-guide">${escHtml(curStep.guide)}</div>
+        <div class="wr-step-guide"><strong>先想一想：</strong>${escHtml(curStep.guide)}</div>
 
-        <div class="wr-card-section-lbl">点选 1 个短句灵感（点右侧 🔊 先听一听，选中后自动展开好段）：</div>
-        <div class="writing-card-stack">
-          ${curStep.cards.map((cardText, cIdx) => {
-            const isPicked = draftPickedCard[activeStep] === cIdx;
-            const preview = buildShortCardPreview(cardText);
-            return `
-              <div class="writing-capsule-row ${isPicked ? "selected" : ""}">
-                <button type="button" class="writing-capsule-main" data-pick-card="${cIdx}">
-                  <span class="choice-index">${cIdx + 1}</span>
-                  <div class="writing-capsule-body">
-                    <div class="writing-capsule-short">${escHtml(preview)}</div>
-                    <div class="writing-capsule-meta">${isPicked ? "✓ 已展开到下方稿纸" : `点击展开成 ${countChars(cardText)} 字生动段落`}</div>
-                  </div>
-                </button>
-                <button type="button" class="writing-capsule-listen" data-listen-card="${cIdx}" aria-label="朗读这条灵感">🔊 听</button>
-              </div>
-            `;
-          }).join("")}
+        <div class="wr-card-section-lbl">句式小梯子（点一下放进去当开头）：</div>
+        <div class="goodword-chips">
+          ${(STARTERS[activeStep] || STARTERS[1]).map(t => `<button class="goodword-chip starter-chip" data-add-word="${escHtml(t)}">${escHtml(t)}…</button>`).join("")}
         </div>
 
         <div class="wr-goodwords-box">
-          <div class="wr-card-section-lbl">课本好词魔法气泡（点一下放进句子里）：</div>
+          <div class="wr-card-section-lbl">课本好词（用上一两个就很棒）：</div>
           <div class="goodword-chips">
             ${p.goodWords.map(gw => `<button class="goodword-chip" data-add-word="${escHtml(gw)}">+ ${escHtml(gw)}</button>`).join("")}
           </div>
@@ -478,9 +540,35 @@ window.AppWriting = (function () {
 
         <div class="wr-editor-box">
           <div class="wr-editor-head">
-            <label class="form-label" style="margin:0;">我的第 ${activeStep + 1} 段（可以直接改几个词，或点键盘右下角🎤语音说话）</label>
+            <label class="form-label" style="margin:0;" for="wr-step-textarea">我的第 ${activeStep + 1} 段（用自己的话写 2~4 句；不想打字就点键盘上的 🎤 说出来，再改一改）</label>
           </div>
-          <textarea class="form-input wr-textarea" id="wr-step-textarea" rows="4" placeholder="点上面任意一张灵感积木卡，就会自动填进这里，你也可以用自己的话修改～">${escHtml(curText)}</textarea>
+          <textarea class="form-input wr-textarea" id="wr-step-textarea" rows="5" placeholder="写你自己真实看到、听到、想到的。写错字、写得短都没关系，先写出来！">${escHtml(curText)}</textarea>
+          <div class="wr-own-note ${copyHeavy ? "is-warn" : ""}" id="wr-own-note">${copyHeavy
+            ? "这一段和范文太像啦～换成你自己的经历、你自己的词，就能拿到星星！"
+            : curLen ? `这段里你自己写了 ${curOwn} 字` : "范文在下面，可以先看看别人是怎么写这一段的。"}</div>
+        </div>
+
+        <div class="wr-models-box">
+          <button type="button" class="btn btn-soft btn-sm btn-block" id="wr-toggle-models">${showModels ? "收起范文" : `📖 卡住了？看看范文怎么写（${curStep.cards.length} 篇）`}</button>
+          ${showModels ? `
+            <div class="wr-model-note">范文是用来学「方法」的：看它先写什么、用了什么好词。可以借一个开头，但内容要换成你自己的！</div>
+            <div class="writing-card-stack">
+              ${curStep.cards.map((cardText, cIdx) => `
+                <div class="writing-capsule-row">
+                  <div class="writing-capsule-main is-model">
+                    <span class="choice-index">${cIdx + 1}</span>
+                    <div class="writing-capsule-body">
+                      <div class="writing-capsule-short">${escHtml(cardText)}</div>
+                    </div>
+                  </div>
+                  <div class="wr-model-actions">
+                    <button type="button" class="writing-capsule-listen" data-listen-card="${cIdx}" aria-label="朗读这篇范文">🔊 听</button>
+                    <button type="button" class="writing-capsule-listen" data-borrow-card="${cIdx}" ${borrowedStep[activeStep] ? "disabled" : ""} aria-label="借用开头">${borrowedStep[activeStep] ? "已借开头" : "借开头"}</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
         </div>
 
         <div class="wr-nav-btns">
@@ -489,7 +577,7 @@ window.AppWriting = (function () {
             : `<button class="btn btn-soft" id="wr-back-catalog-2">选其他题</button>`}
           ${activeStep < 3
             ? `<button class="btn btn-primary" id="wr-next-step">下一段（第 ${activeStep + 2} 段）→</button>`
-            : `<button class="btn btn-gold foil-shimmer" id="wr-finish-paper">${all4Filled ? "生成宣纸稿纸佳作 ✨" : "请先选完 4 段积木"}</button>`}
+            : `<button class="btn btn-gold foil-shimmer" id="wr-finish-paper">${all4Filled ? "生成我的作文稿纸 ✨" : "4 段都写一点才能生成"}</button>`}
         </div>
       </div>
     `;
@@ -499,7 +587,10 @@ window.AppWriting = (function () {
   function renderManuscriptPreview() {
     const p = activePrompt;
     const totalChars = getTotalDraftChars();
-    const isOrig = hasAnyOriginalEdit();
+    const ownChars = getOwnDraftChars();
+    const ownRatio = totalChars ? ownChars / totalChars : 0;
+    const sealText = ownRatio >= 0.85 ? "原创<br/>佳作" : ownRatio >= 0.5 ? "仿写<br/>佳作" : "练笔<br/>稿";
+    const willEarn = ownChars >= 250 ? 5 : ownChars >= 150 ? 4 : ownChars >= 60 ? 3 : ownChars >= 20 ? 1 : 0;
     const st = window.AppStore.getState();
 
     return `
@@ -525,8 +616,8 @@ window.AppWriting = (function () {
             ${draftParagraphs.map(seg => seg.trim() ? `<p>${escHtml(seg.trim())}</p>` : "").join("")}
           </div>
           <div class="manuscript-footer">
-            <span class="manuscript-count">全文字数：${totalChars} 字</span>
-            <span class="manuscript-seal" aria-label="朱砂印章">${isOrig ? "原创<br/>佳作" : "三上<br/>佳作"}</span>
+            <span class="manuscript-count">全文 ${totalChars} 字 · 自己写 ${ownChars} 字</span>
+            <span class="manuscript-seal" aria-label="朱砂印章">${sealText}</span>
           </div>
         </div>
       </article>
@@ -537,11 +628,11 @@ window.AppWriting = (function () {
       </div>
       <div style="margin-top:10px;">
         <button class="btn btn-gold foil-shimmer btn-block" id="wr-btn-save">
-          ${savedEssayId ? "已存入作文集 · 更新保存" : `存入作文集并领 +${isOrig ? 5 : 4} 颗星 & 拆贴纸盲盒 ★`}
+          ${savedEssayId ? "已存入作文集 · 更新保存" : willEarn > 0 ? `存入作文集并领 +${willEarn} 颗星${ownChars >= 60 ? " & 拆贴纸盲盒" : ""} ★` : "存入作文集（自己多写一点才有星星哦）"}
         </button>
       </div>
       <div class="writing-copy-tip">
-        小提示：现在可以把手机横过来或照着上面的宣纸稿纸，工工整整誊抄到作文本里啦！
+        小提示：大声读一遍自己的作文，读不顺的地方改一改，再工工整整誊抄到作文本里。自己写 150 字 4 ★、250 字 5 ★。
       </div>
     `;
   }
@@ -673,6 +764,7 @@ window.AppWriting = (function () {
         window.AppSound.playClick();
         bubbleIdx = Number(btn.getAttribute("data-wb-idx"));
         bubblePicks = [null, null, null];
+        bubbleOwn = "";
         render();
       };
     });
@@ -707,6 +799,16 @@ window.AppWriting = (function () {
     if (wbClaim) {
       wbClaim.onclick = () => {
         const cur = window.APP_DATA.writingBubbles[bubbleIdx];
+        const allCards = cur.steps.reduce((acc, st) => acc.concat(st.cards), []);
+        const need = countChars(cur.boring) + 8;
+        if (countChars(bubbleOwn) < need) {
+          window.AppUI.toast(`再多写一点点：至少 ${need} 字，加上你看到或听到的细节！`);
+          return;
+        }
+        if (computeOwnChars(bubbleOwn, allCards) < 8) {
+          window.AppUI.toast("这句和上面的卡片太像啦，换成你自己的话再试试！");
+          return;
+        }
         const res = window.AppStore.claimBubbleReward(cur.id);
         if (res.rewarded) {
           window.AppSound.playCelebrate();
@@ -726,9 +828,35 @@ window.AppWriting = (function () {
         window.AppSound.playClick();
         bubbleIdx = pickSmartBubbleIndex(bubbleIdx);
         bubblePicks = [null, null, null];
+        bubbleOwn = "";
         render();
       };
     }
+
+    const wbOwn = overlay.querySelector("#wb-own-input");
+    if (wbOwn) {
+      wbOwn.oninput = () => {
+        bubbleOwn = wbOwn.value;
+        const note = overlay.querySelector("#wb-own-note");
+        if (note) note.textContent = `已写 ${countChars(bubbleOwn)} 字`;
+      };
+    }
+
+    overlay.querySelectorAll("[data-wb-starter]").forEach(btn => {
+      btn.onclick = () => {
+        const w = btn.getAttribute("data-wb-starter") || "";
+        window.AppSound.playClick();
+        bubbleOwn = (bubbleOwn || "") + w;
+        const box = overlay.querySelector("#wb-own-input");
+        if (box) {
+          box.value = bubbleOwn;
+          box.focus();
+          box.setSelectionRange(box.value.length, box.value.length);
+        }
+        const note = overlay.querySelector("#wb-own-note");
+        if (note) note.textContent = `已写 ${countChars(bubbleOwn)} 字`;
+      };
+    });
 
     const wbNext = overlay.querySelector("#wb-next-topic");
     if (wbNext) {
@@ -737,6 +865,7 @@ window.AppWriting = (function () {
         window.AppSound.playClick();
         bubbleIdx = pickSmartBubbleIndex(bubbleIdx);
         bubblePicks = [null, null, null];
+        bubbleOwn = "";
         render();
       };
     }
@@ -785,6 +914,7 @@ window.AppWriting = (function () {
       btn.onclick = () => {
         window.AppSound.playClick();
         activeStep = Number(btn.getAttribute("data-jump-step"));
+        showModels = false;
         render();
       };
     });
@@ -799,15 +929,33 @@ window.AppWriting = (function () {
       };
     });
 
-    overlay.querySelectorAll("[data-pick-card]").forEach(btn => {
-      btn.onclick = () => {
-        const cIdx = Number(btn.getAttribute("data-pick-card"));
-        const cardText = activePrompt.steps[activeStep].cards[cIdx];
-        draftPickedCard[activeStep] = cIdx;
-        draftParagraphs[activeStep] = cardText;
-        draftEdited[activeStep] = false;
-        window.AppSound.playCorrect();
+    const toggleModels = overlay.querySelector("#wr-toggle-models");
+    if (toggleModels) {
+      toggleModels.onclick = () => {
+        window.AppSound.playClick();
+        showModels = !showModels;
         render();
+      };
+    }
+
+    // 借开头：每段最多借 1 次（≤12 字），借完按钮置灰防重复追加；借来的字仍不计入原创字数
+    overlay.querySelectorAll("[data-borrow-card]").forEach(btn => {
+      btn.onclick = () => {
+        if (borrowedStep[activeStep]) {
+          window.AppUI.toast("这一段已经借过一次开头啦，接着用自己的话往下写吧！");
+          return;
+        }
+        const cIdx = Number(btn.getAttribute("data-borrow-card"));
+        const cardText = activePrompt.steps[activeStep].cards[cIdx];
+        const opening = borrowOpening(cardText);
+        borrowedStep[activeStep] = true;
+        draftPickedCard[activeStep] = cIdx;
+        draftParagraphs[activeStep] = (draftParagraphs[activeStep] || "") + opening;
+        window.AppSound.playClick();
+        window.AppUI.toast("开头借好啦，接下来用你自己的话往下写！");
+        render();
+        const ta2 = document.getElementById("wr-step-textarea");
+        if (ta2) { ta2.focus(); ta2.setSelectionRange(ta2.value.length, ta2.value.length); }
       };
     });
 
@@ -825,17 +973,28 @@ window.AppWriting = (function () {
     if (ta) {
       ta.oninput = () => {
         draftParagraphs[activeStep] = ta.value;
-        const pickedIdx = draftPickedCard[activeStep];
-        const origCard = pickedIdx >= 0 ? activePrompt.steps[activeStep].cards[pickedIdx] : "";
-        draftEdited[activeStep] = ta.value.trim().length > 0 && ta.value.trim() !== origCard.trim();
+        draftEdited[activeStep] = ta.value.trim().length > 0;
         // 轻量实时刷新字数显示，避免整页重绘丢失焦点
+        const refs = promptRefs(activePrompt);
+        const segLen = countChars(ta.value);
+        const segOwn = computeOwnChars(ta.value, refs);
         const segEl = overlay.querySelector(".wr-seg-count");
-        if (segEl) segEl.textContent = `本段 ${countChars(ta.value)} 字`;
-        const total = getTotalDraftChars();
-        const valEl = overlay.querySelector(".wordcount-val");
-        if (valEl) valEl.textContent = `${total} / 300 字`;
-        const fillEl = overlay.querySelector(".wordcount-fill");
-        if (fillEl) fillEl.style.width = `${Math.min(100, Math.round((total / 300) * 100))}%`;
+        if (segEl) segEl.textContent = `本段 ${segLen} 字`;
+        const own = getOwnDraftChars();
+        const valEl = overlay.querySelector("#wr-own-val");
+        if (valEl) valEl.textContent = `${own} / ${OWN_GOAL} 字`;
+        const fillEl = overlay.querySelector("#wr-own-fill");
+        if (fillEl) fillEl.style.width = `${Math.min(100, Math.round((own / OWN_GOAL) * 100))}%`;
+        const subEl = overlay.querySelector("#wr-meter-sub");
+        if (subEl) subEl.textContent = `全文 ${getTotalDraftChars()} 字 · 和范文连续 6 个字一样的部分不算“自己写的”`;
+        const noteEl = overlay.querySelector("#wr-own-note");
+        if (noteEl) {
+          const heavy = isCopyHeavy(segLen, segOwn);
+          noteEl.classList.toggle("is-warn", heavy);
+          noteEl.textContent = heavy
+            ? "这一段和范文太像啦～换成你自己的经历、你自己的词，就能拿到星星！"
+            : `这段里你自己写了 ${segOwn} 字`;
+        }
       };
     }
 
@@ -844,6 +1003,7 @@ window.AppWriting = (function () {
       prevBtn.onclick = () => {
         window.AppSound.playClick();
         activeStep = Math.max(0, activeStep - 1);
+        showModels = false;
         render();
       };
     }
@@ -851,12 +1011,13 @@ window.AppWriting = (function () {
     const nextBtn = overlay.querySelector("#wr-next-step");
     if (nextBtn) {
       nextBtn.onclick = () => {
-        if (countChars(draftParagraphs[activeStep]) < 5) {
-          window.AppUI.toast("先在上面点选 1 张灵感积木卡，立刻就能涨字数哦！");
+        if (countChars(draftParagraphs[activeStep]) < 8) {
+          window.AppUI.toast("这一段先写一两句（至少 8 个字），不会写可以点「句式小梯子」起个头！");
           return;
         }
         window.AppSound.playClick();
         activeStep = Math.min(3, activeStep + 1);
+        showModels = false;
         render();
       };
     }
@@ -864,9 +1025,9 @@ window.AppWriting = (function () {
     const finishBtn = overlay.querySelector("#wr-finish-paper");
     if (finishBtn) {
       finishBtn.onclick = () => {
-        const emptyIdx = draftParagraphs.findIndex(x => countChars(x) < 10);
+        const emptyIdx = draftParagraphs.findIndex(x => countChars(x) < 8);
         if (emptyIdx >= 0) {
-          window.AppUI.toast(`第 ${emptyIdx + 1} 段还没选积木卡哦，我带你过去选一张！`);
+          window.AppUI.toast(`第 ${emptyIdx + 1} 段还要再写一两句，我带你过去！`);
           activeStep = emptyIdx;
           render();
           return;
@@ -929,18 +1090,23 @@ window.AppWriting = (function () {
           diaryHeader,
           paragraphs: draftParagraphs.slice(),
           charCount: getTotalDraftChars(),
+          ownChars: getOwnDraftChars(),
           hasOriginal: hasAnyOriginalEdit()
         });
         savedEssayId = res.essay.id;
         window.AppSound.playStamp();
         render();
         if (res.isNew) {
-          const gotStars = res.reward && typeof res.reward.grantedStars === "number" ? res.reward.grantedStars : res.earned;
-          openStickerRevealModal(
-            gotStars > 0 ? "宣纸佳作已收入作文集！" : "宣纸佳作已收入作文集！（今日星星已攒满）",
-            gotStars,
-            res.reward ? res.reward.newSticker : null
-          );
+          const gotStars = res.reward && typeof res.reward.grantedStars === "number" ? res.reward.grantedStars : 0;
+          if (!res.reward) {
+            window.AppUI.toast("已存进作文集。范文是用来学方法的，用自己的话多写几句，就能拿星星啦！");
+          } else {
+            openStickerRevealModal(
+              gotStars > 0 ? "作文已收入作文集！" : res.earned > 0 ? "作文已收入作文集！（今日星星已攒满）" : "作文已收入作文集！",
+              gotStars,
+              res.reward.newSticker
+            );
+          }
         } else {
           window.AppUI.toast("作文修改已保存进作文集！");
         }

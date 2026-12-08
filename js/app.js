@@ -22,14 +22,17 @@ window.AppUI = (function () {
     }, 2600);
   }
 
-  function openModal(html, onReady) {
+  function openModal(html, onReady, opts) {
     closeModal();
     const wrap = document.createElement("div");
     wrap.id = "app-modal";
     wrap.className = "modal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
     wrap.innerHTML = `<div class="modal-card">${html}</div>`;
+    const dismissable = !(opts && opts.dismissable === false);
     wrap.addEventListener("click", (e) => {
-      if (e.target === wrap) closeModal();
+      if (dismissable && e.target === wrap) closeModal();
     });
     document.body.appendChild(wrap);
     if (onReady) onReady(wrap.querySelector(".modal-card"));
@@ -70,7 +73,7 @@ window.AppUI = (function () {
       { title: "数学直觉沙盒", sub: "动态点阵+钱盘", launcher: "cog", mode: "math_sim", opts: null }
     ],
     [
-      { title: "二阶原理诊断", sub: "结论+理由不瞎蒙", launcher: "cog", mode: "two_tier", opts: null },
+      { title: "二阶原理诊断", sub: "结论+理由不瞎蒙", launcher: "cog", mode: "two_tier", opts: { subject: "math" } },
       { title: "竖式分步亮灯", sub: "进退位动态活题", launcher: "game", mode: "math_vertical", opts: { kind: "mix" } }
     ]
   ];
@@ -101,7 +104,7 @@ window.AppUI = (function () {
     ],
     [
       { title: "看拼音选对字", sub: "120词跨单元", launcher: "game", mode: "cn_vocab", opts: null },
-      { title: "马虎小熊查虫", sub: "当老师抓错作业", launcher: "cog", mode: "error_detective", opts: null }
+      { title: "马虎小熊查虫", sub: "当老师抓错作业", launcher: "cog", mode: "error_detective", opts: { subject: "chinese" } }
     ],
     [
       { title: "语文园地闯关", sub: "病句中心句成语", launcher: "game", mode: "cn_garden", opts: null },
@@ -110,33 +113,46 @@ window.AppUI = (function () {
   ];
 
   function getDailyQuests() {
+    // 使用不封顶的真实天数：原版封顶 30，第 30 天以后每天的关卡组合都不再变化
     const daySeed = Math.max(0, (window.AppStore.getDayNumber() || 1) - 1);
     const shift = window.AppStore.getDailyQuestOffset ? window.AppStore.getDailyQuestOffset() : 0;
     const idx = daySeed + shift;
-    const mPair = MATH_QUEST_ROTATIONS[idx % MATH_QUEST_ROTATIONS.length];
+    const mathMax = window.AppStore.getLearnedUnit ? window.AppStore.getLearnedUnit("math") : 8;
+    const engMax = window.AppStore.getLearnedUnit ? window.AppStore.getLearnedUnit("english") : 6;
+    const cnMax = window.AppStore.getLearnedUnit ? window.AppStore.getLearnedUnit("chinese") : 8;
+    let mPair = MATH_QUEST_ROTATIONS[idx % MATH_QUEST_ROTATIONS.length];
+    // 若学校数学尚未教到第 5 单元图形，首页自动避开超前图形关，替换为混合运算与同步基础
+    if (mathMax < 5 && mPair.some(x => x.mode === "math_shape")) {
+      mPair = MATH_QUEST_ROTATIONS[0];
+    }
     const ePair = ENG_QUEST_ROTATIONS[idx % ENG_QUEST_ROTATIONS.length];
     const cPair = CN_QUEST_ROTATIONS[idx % CN_QUEST_ROTATIONS.length];
+    const mathTag = mathMax < 8 ? `数学 · 1~${mathMax}单元` : "天缥 · 数学";
+    const engTag = engMax < 6 ? `英语 · U1~${engMax}` : "竹青 · 英语";
+    const cnTag = cnMax < 8 ? `语文 · 1~${cnMax}单元` : "妃色 · 语文";
     return [
-      Object.assign({ id: "q1", no: "01", subject: "math",    reqCount: 1, tone: "tone-math", colorName: "天缥 · 数学" }, mPair[0]),
-      Object.assign({ id: "q2", no: "02", subject: "math",    reqCount: 2, tone: "tone-math", colorName: "天缥 · 数学" }, mPair[1]),
-      Object.assign({ id: "q3", no: "03", subject: "english", reqCount: 1, tone: "tone-eng",  colorName: "竹青 · 英语" }, ePair[0]),
-      Object.assign({ id: "q4", no: "04", subject: "english", reqCount: 2, tone: "tone-eng",  colorName: "竹青 · 英语" }, ePair[1]),
-      Object.assign({ id: "q5", no: "05", subject: "chinese", reqCount: 1, tone: "tone-cn",   colorName: "妃色 · 语文" }, cPair[0]),
-      Object.assign({ id: "q6", no: "06", subject: "chinese", reqCount: 2, tone: "tone-cn",   colorName: "妃色 · 语文" }, cPair[1])
+      Object.assign({ id: "q1", no: "01", subject: "math",    reqCount: 1, tone: "tone-math", colorName: mathTag }, mPair[0]),
+      Object.assign({ id: "q2", no: "02", subject: "math",    reqCount: 2, tone: "tone-math", colorName: mathTag }, mPair[1]),
+      Object.assign({ id: "q3", no: "03", subject: "english", reqCount: 1, tone: "tone-eng",  colorName: engTag }, ePair[0]),
+      Object.assign({ id: "q4", no: "04", subject: "english", reqCount: 2, tone: "tone-eng",  colorName: engTag }, ePair[1]),
+      Object.assign({ id: "q5", no: "05", subject: "chinese", reqCount: 1, tone: "tone-cn",   colorName: cnTag }, cPair[0]),
+      Object.assign({ id: "q6", no: "06", subject: "chinese", reqCount: 2, tone: "tone-cn",   colorName: cnTag }, cPair[1])
     ];
   }
 
   function launchQuest(q) {
     if (!q) return;
+    const maxUnit = window.AppStore.getLearnedUnit ? window.AppStore.getLearnedUnit(q.subject) : 0;
+    const runOpts = Object.assign({}, q.opts || {}, maxUnit ? { maxUnit } : {});
     if (q.launcher === "cog" && window.CognitiveLab) {
       window.AppSound.playClick();
       window.CognitiveLab.start(q.mode, (gotoTab) => {
         if (gotoTab) switchTab(gotoTab);
         else renderCurrentView();
-      });
+      }, runOpts);
       return;
     }
-    launchGame(q.mode, q.opts);
+    launchGame(q.mode, runOpts);
   }
 
   function escHtml(s) {
@@ -239,7 +255,7 @@ window.AppUI = (function () {
             </div>
             <p class="ed-lead" style="font-size:12.5px;">${allDone
               ? `今日 6 关已全通（今日攒星 ${quota.earned}/${quota.cap} ★），去「我的奖励」看贴纸或挑奶茶吧！`
-              : `一步一关不迷路：每天最多攒 ${quota.cap} ★，每过 1 关解锁 1 张贴纸。`}</p>
+              : `一步一关不迷路：每天最多攒 ${quota.cap} ★，一次答对 6 成以上拆 1 张贴纸。`}</p>
             <div class="flower-stamp-row" aria-label="今日小花进度">
               ${flowerTones.map(f => `<span class="flower-stamp ${f.lit ? "lit" : ""}">${window.KawaiiArt.flowerStamp(f.lit, f.tone)}</span>`).join("")}
             </div>
@@ -372,7 +388,8 @@ window.AppUI = (function () {
           { icon: "shape",   name: "图形与观察", sub: "角/周长/看物体", mode: "math_shape" },
           { icon: "story",   name: "两步应用题", sub: "读题拆解不发懵", mode: "math_word" },
           { icon: "sandbox", name: "数学直觉沙盒", sub: "点子阵与元角分", cog: "math_sim" },
-          { icon: "twotier", name: "二阶原理诊断", sub: "结论+理由不瞎蒙", cog: "two_tier" }
+          { icon: "twotier", name: "二阶原理诊断", sub: "结论+理由不瞎蒙", cog: "two_tier", cogSubject: "math" },
+          { icon: "detective", name: "马虎小熊查虫", sub: "数学作业找错步", cog: "error_detective", cogSubject: "math" }
         ]
       },
       chinese: {
@@ -389,8 +406,8 @@ window.AppUI = (function () {
           { icon: "garden",    name: "语文园地",   sub: "病句中心句成语", mode: "cn_garden" },
           { icon: "scroll",    name: "古诗接龙",   sub: "全册必背名句",   mode: "cn_poem" },
           { icon: "seal",      name: "多音字挑战", sub: "24个课本蓝字",   mode: "cn_poly" },
-          { icon: "detective", name: "马虎小熊查虫", sub: "当老师抓错作业", cog: "error_detective" },
-          { icon: "twotier",   name: "二阶原理诊断", sub: "破除假掌握陷阱", cog: "two_tier" }
+          { icon: "detective", name: "马虎小熊查虫", sub: "当老师抓错作业", cog: "error_detective", cogSubject: "chinese" },
+          { icon: "twotier",   name: "二阶原理诊断", sub: "破除假掌握陷阱", cog: "two_tier", cogSubject: "chinese" }
         ]
       },
       writing: {
@@ -496,7 +513,7 @@ window.AppUI = (function () {
           window.CognitiveLab.start(tile.cog, (gotoTab) => {
             if (gotoTab) switchTab(gotoTab);
             else renderCurrentView();
-          });
+          }, tile.cogSubject ? { subject: tile.cogSubject } : null);
         } else if (tile.action === "heatmap") {
           window.AppSound.playClick();
           openHeatmapModal();
@@ -582,19 +599,55 @@ window.AppUI = (function () {
   function renderParent(container) {
     const st = window.AppStore.getState();
     if (!parentUnlocked) {
+      // 首次使用：家长亲自设置家长码（界面上不再出现任何默认码，孩子看不到）
+      if (!st.parentPin) {
+        container.innerHTML = `
+          <section class="ed-section">
+            <p class="eyebrow">PARENT DASHBOARD · SETUP</p>
+            <h1 class="ed-h1">爸爸看板 · 首次设置</h1>
+            <p class="ed-lead" style="margin-bottom:18px;">请家长设置一个 4~6 位数字家长码。它用来保护补发星星、核销兑换券和清空数据，请不要告诉孩子哦。<br/><span style="font-size:12.5px;color:var(--muted);">提示：家长码纯本机保存，请记在备忘录；万一忘记可通过成人算术验证无损重设，不丢学习进度。</span></p>
+            <div class="paper-card" style="margin-top:0;">
+              <div class="form-group">
+                <label class="form-label">设置家长码</label>
+                <input class="form-input" id="parent-pin-new" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="text-align:center;font-size:20px;letter-spacing:8px;" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">再输入一次</label>
+                <input class="form-input" id="parent-pin-new2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="text-align:center;font-size:20px;letter-spacing:8px;" />
+              </div>
+              <button class="btn btn-primary btn-block" id="btn-set-parent-pin">保存并进入看板</button>
+            </div>
+          </section>
+        `;
+        container.querySelector("#btn-set-parent-pin").onclick = () => {
+          const a = container.querySelector("#parent-pin-new").value.trim();
+          const b = container.querySelector("#parent-pin-new2").value.trim();
+          if (!/^\d{4,6}$/.test(a)) { window.AppUI.toast("请输入 4~6 位纯数字"); return; }
+          if (a !== b) { window.AppUI.toast("两次输入不一致"); return; }
+          st.parentPin = a;
+          window.AppStore.save();
+          parentUnlocked = true;
+          window.AppSound.playCorrect();
+          renderParent(container);
+        };
+        return;
+      }
       container.innerHTML = `
         <section class="ed-section">
           <p class="eyebrow">PARENT DASHBOARD · PIN</p>
           <h1 class="ed-h1">爸爸 1 分钟看板</h1>
           <p class="ed-lead" style="margin-bottom:18px;">
-            查看 30 天提分计划、乘法表红灯矩阵、英语生词、自定义限时兑换券与进度备份（默认家长码 <strong>1234</strong>）。
+            查看真实正确率、乘法表矩阵、薄弱清单、作文原创度，以及兑换券与进度备份。
           </p>
           <div class="paper-card" style="margin-top:0;">
             <div class="form-group">
               <label class="form-label">输入家长码</label>
-              <input class="form-input" id="parent-pin-in" type="password" inputmode="numeric" maxlength="6" placeholder="默认 1234" style="text-align:center;font-size:20px;letter-spacing:8px;" />
+              <input class="form-input" id="parent-pin-in" type="password" inputmode="numeric" maxlength="6" autocomplete="off" style="text-align:center;font-size:20px;letter-spacing:8px;" />
             </div>
             <button class="btn btn-primary btn-block" id="btn-unlock-parent">进入看板</button>
+            <div style="text-align:center;margin-top:12px;">
+              <button type="button" class="btn-text-link" id="btn-forgot-pin">忘记家长码？无损找回</button>
+            </div>
           </div>
         </section>
       `;
@@ -606,8 +659,43 @@ window.AppUI = (function () {
           renderParent(container);
         } else {
           window.AppSound.playWrong();
-          window.AppUI.toast("家长码不对（默认 1234）");
+          window.AppUI.toast("家长码不对");
         }
+      };
+      container.querySelector("#btn-forgot-pin").onclick = () => {
+        const a = 23 + Math.floor(Math.random() * 27); // 23..49
+        const b = 23 + Math.floor(Math.random() * 27);
+        const ans = a * b;
+        window.AppUI.openModal(`
+          <h3 style="margin:0 0 8px;font-family:var(--font-title);">家长验证 · 无损重设家长码</h3>
+          <p style="font-size:13.5px;color:var(--muted);margin:0 0 12px;line-height:1.55;">
+            请爸爸算出下面这道两位数乘法（三上尚未学习），验证通过后<strong>仅重设家长码，孩子全部星星、贴纸与作文完整保留</strong>：
+          </p>
+          <div class="q-big-expr" style="font-size:28px;margin:8px 0 12px;">${a} × ${b} = ?</div>
+          <div class="form-group">
+            <input class="form-input" id="reset-pin-math-in" type="number" inputmode="numeric" placeholder="输入计算结果" style="text-align:center;font-size:18px;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn btn-soft" id="btn-reset-pin-cancel">取消</button>
+            <button class="btn btn-primary" id="btn-reset-pin-ok">验证并重设</button>
+          </div>
+        `, (m) => {
+          m.querySelector("#btn-reset-pin-cancel").onclick = window.AppUI.closeModal;
+          m.querySelector("#btn-reset-pin-ok").onclick = () => {
+            const v = Number(m.querySelector("#reset-pin-math-in").value.trim());
+            if (v === ans) {
+              st.parentPin = "";
+              window.AppStore.save();
+              window.AppUI.closeModal();
+              window.AppSound.playCorrect();
+              window.AppUI.toast("验证通过，请设置新的家长码");
+              renderParent(container);
+            } else {
+              window.AppSound.playWrong();
+              window.AppUI.toast("答案不对，请爸爸核对后再试");
+            }
+          };
+        });
       };
       return;
     }
@@ -650,6 +738,41 @@ window.AppUI = (function () {
             <div class="stat-lbl">累计星星</div>
           </div>
         </div>
+
+        ${st.parentPin === "1234" ? `
+          <div class="hint-box" style="margin-top:0;margin-bottom:14px;border-left-color:var(--trad-red);">
+            <strong>安全提醒：</strong>你还在用旧版默认家长码 1234，孩子很可能知道它。请在本页底部「修改家长码」换一个新的。
+          </div>` : ""}
+
+        ${(() => {
+          const hist = window.AppStore.getAccuracyHistory ? window.AppStore.getAccuracyHistory(7) : [];
+          const subjects = [
+            { k: "math", name: "数学", fill: "fill-math" },
+            { k: "english", name: "英语", fill: "fill-eng" },
+            { k: "chinese", name: "语文", fill: "fill-cn" }
+          ];
+          const rows = subjects.map(sub => {
+            let q = 0, ft = 0;
+            const cells = hist.map(h => {
+              const a = h.acc[sub.k];
+              if (!a || !a.q) return `<div class="acc-cell empty" title="${h.label} 未练"><span>${h.label}</span></div>`;
+              q += a.q; ft += a.ft;
+              const pct = Math.round((a.ft / a.q) * 100);
+              return `<div class="acc-cell" title="${h.label} 一次答对 ${a.ft}/${a.q}"><div class="acc-bar ${sub.fill}" style="height:${Math.max(6, pct)}%;"></div><span>${h.label}</span></div>`;
+            }).join("");
+            const tot = q ? `${Math.round((ft / q) * 100)}%（${ft}/${q} 题）` : "本周未练";
+            return `
+              <div class="acc-row">
+                <div class="atlas-row-head"><span class="atlas-subj">${sub.name}</span><span class="atlas-val">7 天一次答对率 ${tot}</span></div>
+                <div class="acc-cells">${cells}</div>
+              </div>`;
+          }).join("");
+          return `
+            <div style="font-size:13px;font-weight:800;margin-bottom:6px;">近 7 天「一次答对率」（比星星数更能说明真实掌握）</div>
+            <div class="atlas-card" style="margin-bottom:14px;">${rows}
+              <div style="font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.5;">读法：持续低于 60% 说明题目偏难或在瞎点，建议陪她做一关；稳定在 90% 以上可以让她多挑战新单元。</div>
+            </div>`;
+        })()}
 
         ${pending.length > 0 ? `
           <div class="hint-box" style="margin-top:0;margin-bottom:14px;">
@@ -751,7 +874,7 @@ window.AppUI = (function () {
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line-soft);">
                   <div style="min-width:0;">
                     <div style="font-family:var(--font-title);font-size:14.5px;font-weight:900;">《${escHtml(es.title)}》</div>
-                    <div style="font-size:12px;color:var(--muted);">第${es.unit || 1}单元 · ${es.charCount || 0} 字 · ${escHtml(es.dateStr || "")}${es.hasOriginal ? " · 含自改句子" : ""}</div>
+                    <div style="font-size:12px;color:var(--muted);">第${es.unit || 1}单元 · ${es.charCount || 0} 字${typeof es.ownChars === "number" ? ` · 自己写 ${es.ownChars} 字（${es.charCount ? Math.round((es.ownChars / es.charCount) * 100) : 0}%）` : " · 旧版积木作文"} · ${escHtml(es.dateStr || "")}</div>
                   </div>
                   <button class="btn btn-soft btn-sm" data-parent-read-essay="${es.id}">检阅</button>
                 </div>
@@ -787,6 +910,29 @@ window.AppUI = (function () {
         <p class="eyebrow">SETTINGS & BACKUP</p>
         <h2 class="ed-h2" style="margin-bottom:14px;">设置与进度防丢备份</h2>
         <div class="form-group">
+          <label class="form-label">学校当前已学进度（首页每日六关只考已学单元；专项工坊仍全册开放）</label>
+          <div class="learned-unit-grid">
+            <div class="learned-unit-item">
+              <span class="learned-unit-lbl">数学</span>
+              <select class="form-input learned-unit-sel" data-learned-subj="math">
+                ${[1, 2, 3, 4, 5, 6, 7, 8].map(u => `<option value="${u}" ${window.AppStore.getLearnedUnit("math") === u ? "selected" : ""}>${u === 8 ? "全 8 单元" : `已学到第 ${u} 单元`}</option>`).join("")}
+              </select>
+            </div>
+            <div class="learned-unit-item">
+              <span class="learned-unit-lbl">英语</span>
+              <select class="form-input learned-unit-sel" data-learned-subj="english">
+                ${[1, 2, 3, 4, 5, 6].map(u => `<option value="${u}" ${window.AppStore.getLearnedUnit("english") === u ? "selected" : ""}>${u === 6 ? "全 6 单元" : `已学到 Unit ${u}`}</option>`).join("")}
+              </select>
+            </div>
+            <div class="learned-unit-item">
+              <span class="learned-unit-lbl">语文</span>
+              <select class="form-input learned-unit-sel" data-learned-subj="chinese">
+                ${[1, 2, 3, 4, 5, 6, 7, 8].map(u => `<option value="${u}" ${window.AppStore.getLearnedUnit("chinese") === u ? "selected" : ""}>${u === 8 ? "全 8 单元" : `已学到第 ${u} 单元`}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
           <label class="form-label">每日攒星硬上限（防无限刷爆爸爸 · 当前今日 ${window.AppStore.getDailyStarQuota().earned}/${window.AppStore.getDailyStarQuota().cap} ★）</label>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
             ${[10, 15, 18, 25].map(v => `
@@ -802,9 +948,9 @@ window.AppUI = (function () {
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">修改家长码（当前 ${escHtml(st.parentPin)}）</label>
+          <label class="form-label">修改家长码（不在屏幕上显示，请自己记好）</label>
           <div style="display:flex;gap:8px;">
-            <input class="form-input" id="in-new-pin" type="text" inputmode="numeric" maxlength="6" placeholder="输入新4位数字码" />
+            <input class="form-input" id="in-new-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="输入新的 4~6 位数字码" />
             <button class="btn btn-soft btn-sm" id="btn-save-pin">修改</button>
           </div>
         </div>
@@ -829,6 +975,16 @@ window.AppUI = (function () {
       parentUnlocked = false;
       renderParent(container);
     };
+
+    container.querySelectorAll("[data-learned-subj]").forEach(sel => {
+      sel.onchange = () => {
+        const subj = sel.getAttribute("data-learned-subj");
+        const u = window.AppStore.setLearnedUnit(subj, Number(sel.value));
+        const names = { math: "数学", english: "英语", chinese: "语文" };
+        window.AppSound.playClick();
+        window.AppUI.toast(`已同步学校进度：${names[subj]} 1~${u} 单元`);
+      };
+    });
 
     container.querySelectorAll("[data-set-star-cap]").forEach(btn => {
       btn.onclick = () => {
@@ -926,7 +1082,7 @@ window.AppUI = (function () {
       } else {
         window.AppUI.openModal(`
           <h3 style="margin:0 0 8px;font-family:var(--font-title);">进度备份码</h3>
-          <textarea class="form-input" style="height:110px;font-size:12px;">${code}</textarea>
+          <textarea class="form-input" style="height:110px;font-size:12px;" readonly>${escHtml(code)}</textarea>
           <button class="btn btn-primary btn-block" id="bk-close" style="margin-top:8px;">关闭</button>
         `, m => { m.querySelector("#bk-close").onclick = window.AppUI.closeModal; });
       }
@@ -1031,6 +1187,8 @@ window.AppUI = (function () {
 
   function switchTab(tab) {
     window.AppSound.playClick();
+    // 离开爸爸看板自动上锁，防止爸爸看完把手机递给孩子后看板一直敞开（可补发星星）
+    if (tab !== "parent") parentUnlocked = false;
     if (tab === "book") {
       currentTab = "rewards";
       rewardSubTab = "book";
@@ -1043,6 +1201,8 @@ window.AppUI = (function () {
     renderCurrentView();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  window.AppUI.switchTab = switchTab;
 
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-nav-art]").forEach(el => {
@@ -1079,6 +1239,12 @@ window.AppUI = (function () {
       renderHeaderAndAlert();
       window.AppUI.toast(st.soundOn ? "已开启提示音效" : "已切换为静音模式");
     };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && parentUnlocked) {
+        parentUnlocked = false;
+        if (currentTab === "parent") renderCurrentView();
+      }
+    });
     renderCurrentView();
     startEyeCareGuard();
   });
@@ -1088,6 +1254,7 @@ window.AppUI = (function () {
     let activeSec = 0;
     let lastInteractAt = Date.now();
     let eyeModalOpen = false;
+    let eyeCountdownTimer = null;
     const LIMIT_SEC = 20 * 60;
 
     const touch = () => { lastInteractAt = Date.now(); };
@@ -1095,9 +1262,17 @@ window.AppUI = (function () {
       document.addEventListener(ev, touch, { passive: true, capture: true });
     });
 
+    function clearEyeCountdown() {
+      if (eyeCountdownTimer) {
+        clearInterval(eyeCountdownTimer);
+        eyeCountdownTimer = null;
+      }
+    }
+
     function openEyeCareModal() {
       if (eyeModalOpen) return;
       eyeModalOpen = true;
+      clearEyeCountdown();
       let left = 20;
       const st = window.AppStore ? window.AppStore.getState() : { childName: "小公主" };
       window.AppUI.openModal(`
@@ -1107,27 +1282,42 @@ window.AppUI = (function () {
           <div style="font-size:13.5px;color:var(--muted);line-height:1.55;">你已经连续专心学习满 <strong>20 分钟</strong> 啦！抬头看看窗外远处或绿植，让小眼睛放松一下，当前题目进度不会丢失哦。</div>
           <div class="eyecare-bar-track"><div class="eyecare-bar-fill" id="eyecare-fill" style="width:0%;"></div></div>
           <div id="eyecare-cd" style="font-size:13px;font-weight:800;color:var(--trad-green);margin-bottom:12px;">建议远眺倒计时：20 秒</div>
-          <button class="btn btn-primary btn-block" id="eyecare-done">眼睛休息好了，继续学习 →</button>
+          <button class="btn btn-primary btn-block" id="eyecare-done" disabled>看远处 20 秒后可以继续</button>
         </div>
       `, (modalEl) => {
         const fill = modalEl.querySelector("#eyecare-fill");
         const cdEl = modalEl.querySelector("#eyecare-cd");
-        const timer = setInterval(() => {
+        eyeCountdownTimer = setInterval(() => {
+          if (!document.body.contains(modalEl)) {
+            clearEyeCountdown();
+            eyeModalOpen = false;
+            return;
+          }
           left = Math.max(0, left - 1);
           if (fill) fill.style.width = `${Math.round(((20 - left) / 20) * 100)}%`;
           if (cdEl) cdEl.textContent = left > 0 ? `建议远眺倒计时：${left} 秒` : "太棒啦！小眼睛充满电，可以继续啦 ✨";
-          if (left <= 0) clearInterval(timer);
+          if (left <= 0) {
+            clearEyeCountdown();
+            const doneBtn = modalEl.querySelector("#eyecare-done");
+            if (doneBtn) { doneBtn.disabled = false; doneBtn.textContent = "眼睛休息好了，继续学习 →"; }
+          }
         }, 1000);
         modalEl.querySelector("#eyecare-done").onclick = () => {
-          clearInterval(timer);
+          clearEyeCountdown();
           eyeModalOpen = false;
           activeSec = 0;
           window.AppUI.closeModal();
         };
-      });
+      }, { dismissable: false });
     }
 
     setInterval(() => {
+      // 兜底：护眼弹窗若被其他弹窗顶掉，清理倒计时并重置状态，保证下一个 20 分钟还能提醒
+      if (eyeModalOpen && !document.getElementById("app-modal")) {
+        clearEyeCountdown();
+        eyeModalOpen = false;
+        activeSec = 0;
+      }
       if (document.visibilityState !== "visible" || eyeModalOpen) return;
       if (Date.now() - lastInteractAt > 120000) return; // 超过 2 分钟无交互视为已离开暂停计时
       activeSec += 15;

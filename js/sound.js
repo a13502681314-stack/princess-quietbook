@@ -379,38 +379,44 @@ window.AppSound = (function () {
   }
 
   // ---- 英文朗读（单词清晰自然 1.0× / 慢读 0.82×；整句 MP3 已按三年级偏慢 -15% 预生成） ----
-  function speakEnglish(text, slow) {
+  // onDone（可选）：整句真正播完后回调，供绘本「连播本课」按真实时长顺序播放
+  function speakEnglish(text, slow, onDone) {
     const clean = String(text == null ? "" : text).trim();
     if (!clean) return false;
     stopSpeech();
     const token = playToken;
     const isSentence = /\s+/.test(clean);
     const rate = slow ? (isSentence ? 0.86 : 0.82) : 1.0;
+    const synthRate = slow ? 0.78 : (isSentence ? 0.84 : 0.96);
+    let finished = false;
+    const done = () => {
+      if (finished || token !== playToken) return;
+      finished = true;
+      if (onDone) onDone();
+    };
+    const lastResort = () => {
+      if (!speakViaSynth(clean, "en-US", synthRate, token, done)) done();
+    };
+    const ydUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
 
     // 1. 首选：预生成的站内/离线内联真人级 MP3（微信/手机 100% 原生支持）
     const localSrc = resolveLocalAudioSrc("en", clean);
     if (localSrc) {
-      const ok = playAudioSrc(localSrc, rate, token, null, () => {
+      const ok = playAudioSrc(localSrc, rate, token, done, () => {
         // MP3 加载异常时平滑降级到有道英音或原生语音
-        const ydUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
-        playAudioSrc(ydUrl, rate, token, null, () => {
-          speakViaSynth(clean, "en-US", slow ? 0.78 : (isSentence ? 0.84 : 0.96), token);
-        });
+        playAudioSrc(ydUrl, rate, token, done, lastResort);
       });
       if (ok) return true;
     }
 
     // 2. 次选：联网有道美音 MP3 流（同样基于 <audio>，微信可用）
     if (typeof Audio !== "undefined") {
-      const ydUrl = `https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(clean)}&type=2`;
-      const ok = playAudioSrc(ydUrl, rate, token, null, () => {
-        speakViaSynth(clean, "en-US", slow ? 0.78 : (isSentence ? 0.84 : 0.96), token);
-      });
+      const ok = playAudioSrc(ydUrl, rate, token, done, lastResort);
       if (ok) return true;
     }
 
     // 3. 最终兜底：浏览器原生 speechSynthesis
-    return speakViaSynth(clean, "en-US", slow ? 0.78 : (isSentence ? 0.84 : 0.96), token);
+    return speakViaSynth(clean, "en-US", synthRate, token, done);
   }
 
   let lastCnSpoken = "";
