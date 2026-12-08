@@ -222,52 +222,179 @@ window.CognitiveLab = (function () {
   ];
 
   // =========================================================
-  // 数据 2：数学直觉微仿真沙盒任务（3 关点子阵魔方 + 3 关元角分小数钱盘）
+  // 数据 2：数学直觉微仿真沙盒动态活题引擎（点子阵魔方 + 元角分小数钱盘）
   // =========================================================
-  const MATH_SIM_TASKS = [
-    {
-      id: "sim_mul_1", kind: "dot_array", subject: "math", unit: 6,
-      title: "点子阵魔方 · 看见 6 × 7",
-      prompt: "拨动行数和列数按钮，亲手摆出「6 行、每行 7 颗星」的点子阵，再点一次「开启拆分线」看看怎么把 6×7 拆成两块好算的口诀！",
-      targetRows: 6, targetCols: 7, initRows: 3, initCols: 4, needSplit: true,
-      discoveryNote: "瞧！6×7 可以拆成 6×5=30 和 6×2=12，合起来正好 42！"
-    },
-    {
-      id: "sim_mul_2", kind: "dot_array", subject: "math", unit: 6,
-      title: "点子阵魔方 · 攻克 7 × 8",
-      prompt: "7 × 8 是三年级最容易背错的口诀！摆出「7 行、每行 8 颗星」并点「开启拆分线」，亲眼记住 7×8 等于几！",
-      targetRows: 7, targetCols: 8, initRows: 4, initCols: 5, needSplit: true,
-      discoveryNote: "太直观啦！7×8 = 7×5(35) + 7×3(21) = 56，以后绝不会再背错！"
-    },
-    {
-      id: "sim_mul_3", kind: "dot_array", subject: "math", unit: 6,
-      title: "点子阵魔方 · 拆解 8 × 9",
-      prompt: "摆出「8 行、每行 9 颗星」的点子阵，看看 8×9 一共有多少颗小星星！",
-      targetRows: 8, targetCols: 9, initRows: 5, initCols: 6, needSplit: false,
-      discoveryNote: "8×9 = 72！也可以想成 8×10=80 再减去 1 列 8 颗星，就是 72！"
-    },
-    {
-      id: "sim_coin_1", kind: "decimal_coins", subject: "math", unit: 7,
-      title: "小数钱盘 · 亲手凑出 3.08 元",
-      prompt: "一块樱花橡皮标价「3.08 元」。点击下面钱币放进收银盘，亲眼看看为什么「角」那一位是 0！",
-      targetYuan: 3, targetJiao: 0, targetFen: 8, targetStr: "3.08",
-      discoveryNote: "3 个 1 元 + 0 个 1 角 + 8 个 1 分 = 3.08 元！没有 1 角就一定要写 0 占位！"
-    },
-    {
-      id: "sim_coin_2", kind: "decimal_coins", subject: "math", unit: 7,
-      title: "小数钱盘 · 买一杯 8.50 元奶茶",
-      prompt: "一杯少糖珍珠奶茶标价「8.5 元」。用钱币凑出正好 8.50 元放进收银盘吧！",
-      targetYuan: 8, targetJiao: 5, targetFen: 0, targetStr: "8.50",
-      discoveryNote: "8 个 1 元 + 5 个 1 角 = 8.50 元（末尾的 0 可以省略写作 8.5 元）！"
-    },
-    {
-      id: "sim_coin_3", kind: "decimal_coins", subject: "math", unit: 7,
-      title: "小数钱盘 · 满十进位凑 2.34 元",
-      prompt: "一根草莓味棒棒糖「2.34 元」。放进对应数量的 1 元、1 角和 1 分硬币！",
-      targetYuan: 2, targetJiao: 3, targetFen: 4, targetStr: "2.34",
-      discoveryNote: "小数点左边是元，右边第一位是角，第二位是分：2 元 3 角 4 分 = 2.34 元！"
-    }
+  const DOT_ARRAY_PAIRS = [
+    [4, 6], [4, 7], [4, 8], [4, 9],
+    [5, 7], [5, 8], [5, 9],
+    [6, 6], [6, 7], [6, 8], [6, 9],
+    [7, 6], [7, 7], [7, 8], [7, 9],
+    [8, 6], [8, 7], [8, 8], [8, 9],
+    [9, 6], [9, 7], [9, 8], [9, 9]
   ];
+
+  const COIN_SHOP_ITEMS = [
+    { name: "樱花橡皮", unitWord: "一块" },
+    { name: "珍珠奶茶", unitWord: "一杯" },
+    { name: "脆皮小鸡块", unitWord: "一份" },
+    { name: "草莓棒棒糖", unitWord: "一根" },
+    { name: "云朵贴纸包", unitWord: "一袋" },
+    { name: "小猫荧光笔", unitWord: "一支" },
+    { name: "蜂蜜奶油面包", unitWord: "一个" },
+    { name: "星空便利贴", unitWord: "一本" },
+    { name: "水果软糖", unitWord: "一盒" },
+    { name: "彩虹直尺", unitWord: "一把" }
+  ];
+
+  function buildDotArrayPool() {
+    const st = window.AppStore ? window.AppStore.getState() : { mulMatrix: {} };
+    return DOT_ARRAY_PAIRS.map(([r, c]) => {
+      const lo = Math.min(r, c);
+      const hi = Math.max(r, c);
+      const mulRec = st.mulMatrix && st.mulMatrix[`${lo}x${hi}`];
+      const splitCol = Math.min(5, Math.max(1, c - 2));
+      const rightCols = c - splitCol;
+      const needSplit = c >= 7;
+      const initRows = Math.max(2, r - (2 + (r % 2)));
+      const initCols = Math.max(3, c - (2 + (c % 2)));
+      const total = r * c;
+      return {
+        id: `sim_mul_${r}x${c}`,
+        kind: "dot_array",
+        subject: "math",
+        unit: 6,
+        tag: `mul_${lo}`,
+        isWeak: Boolean(mulRec && (mulRec.status === "red" || mulRec.status === "yellow")),
+        title: `点子阵魔方 · 看见 ${r} × ${c}`,
+        prompt: needSplit
+          ? `拨动行数和列数按钮，摆出「${r} 行、每行 ${c} 颗星」的点子阵，再点一次「✂️ 拆分线」看看怎么把 ${r}×${c} 拆成两块好算的口诀！`
+          : `拨动行数和列数按钮，亲手摆出「${r} 行、每行 ${c} 颗星」的点子阵，亲眼数出 ${r}×${c} 等于几！`,
+        targetRows: r,
+        targetCols: c,
+        initRows,
+        initCols,
+        needSplit,
+        discoveryNote: needSplit
+          ? `太直观啦！${r}×${c} 可以拆成 ${r}×${splitCol}=${r * splitCol} 和 ${r}×${rightCols}=${r * rightCols}，合起来正好 ${total}！`
+          : `瞧！${r} 行每行 ${c} 颗星，合起来一共有 ${total} 颗小星星（${r} × ${c} = ${total}）！`
+      };
+    });
+  }
+
+  function buildDecimalCoinPool() {
+    const items = shuffle(COIN_SHOP_ITEMS);
+    const pickGoods = (i) => items[i % items.length];
+    const randBetween = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const pool = [];
+
+    // 类型 A：十分位（角）补 0 占位易错型（如 3.08、5.04）
+    for (let i = 0; i < 4; i++) {
+      const y = randBetween(1, 8);
+      const f = randBetween(2, 9);
+      const g = pickGoods(i);
+      const str = `${y}.0${f}`;
+      pool.push({
+        id: `sim_coin_z0_${y}_0_${f}`,
+        kind: "decimal_coins",
+        subject: "math",
+        unit: 7,
+        tag: "coin_zero_jiao",
+        title: `小数钱盘 · 亲手凑出 ${str} 元`,
+        prompt: `${g.unitWord}${g.name}标价「${str} 元」（${y} 元 ${f} 分）。点击下面钱币放进收银盘，亲眼看看为什么「角」这一位是 0！`,
+        targetYuan: y,
+        targetJiao: 0,
+        targetFen: f,
+        targetStr: str,
+        discoveryNote: `${y} 个 1 元 + 0 个 1 角 + ${f} 个 1 分 = ${str} 元！没有 1 角就一定要写 0 占位！`
+      });
+    }
+
+    // 类型 B：末尾 0 简写型（如 8.5 元 = 8.50 元）
+    for (let i = 0; i < 4; i++) {
+      const y = randBetween(2, 9);
+      const j = randBetween(1, 9);
+      const g = pickGoods(i + 4);
+      const str = `${y}.${j}0`;
+      pool.push({
+        id: `sim_coin_end0_${y}_${j}_0`,
+        kind: "decimal_coins",
+        subject: "math",
+        unit: 7,
+        tag: "coin_tail_zero",
+        title: `小数钱盘 · 凑出 ${y}.${j} 元`,
+        prompt: `${g.unitWord}${g.name}标价「${y}.${j} 元」。放进对应的 1 元和 1 角硬币，凑出正好 ${str} 元吧！`,
+        targetYuan: y,
+        targetJiao: j,
+        targetFen: 0,
+        targetStr: str,
+        discoveryNote: `${y} 个 1 元 + ${j} 个 1 角 = ${str} 元（小数末尾的 0 可以省略写作 ${y}.${j} 元）！`
+      });
+    }
+
+    // 类型 C：元角分三位全满型（如 2.34、6.47）
+    for (let i = 0; i < 4; i++) {
+      const y = randBetween(1, 7);
+      const j = randBetween(1, 8);
+      let f = randBetween(1, 9);
+      if (f === j) f = (f % 9) + 1;
+      const g = pickGoods(i + 7);
+      const str = `${y}.${j}${f}`;
+      pool.push({
+        id: `sim_coin_full_${y}_${j}_${f}`,
+        kind: "decimal_coins",
+        subject: "math",
+        unit: 7,
+        tag: "coin_full_digits",
+        title: `小数钱盘 · 标价 ${str} 元`,
+        prompt: `${g.unitWord}${g.name}标价「${str} 元」。按“元 . 角 分”的数位放进对应数量的硬币吧！`,
+        targetYuan: y,
+        targetJiao: j,
+        targetFen: f,
+        targetStr: str,
+        discoveryNote: `小数点左边是元，右边第一位是角、第二位是分：${y} 元 ${j} 角 ${f} 分 = ${str} 元！`
+      });
+    }
+    return pool;
+  }
+
+  function buildMathSimSession() {
+    const dotPool = buildDotArrayPool();
+    const coinPool = buildDecimalCoinPool();
+    const pickedDots = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(dotPool, 2, {
+          bucket: "cog_sim_dot",
+          keyFn: x => x.id,
+          fsrsKeyFn: x => `mul:${Math.min(x.targetRows, x.targetCols)}x${Math.max(x.targetRows, x.targetCols)}`,
+          topicFn: x => x.tag,
+          extraPriorityFn: x => x.isWeak,
+          dueRatio: 0.5
+        })
+      : shuffle(dotPool).slice(0, 2);
+
+    const pickedCoins = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(coinPool, 2, {
+          bucket: "cog_sim_coin",
+          keyFn: x => x.id,
+          topicFn: x => x.tag,
+          dueRatio: 0
+        })
+      : shuffle(coinPool).slice(0, 2);
+
+    // 交替穿插点子阵与小数钱盘，并随机决定哪种先开场
+    const mixed = Math.random() < 0.5
+      ? [pickedDots[0], pickedCoins[0], pickedDots[1], pickedCoins[1]]
+      : [pickedCoins[0], pickedDots[0], pickedCoins[1], pickedDots[1]];
+
+    return mixed.filter(Boolean).map(t => ({
+      ...t,
+      rows: t.initRows || 4,
+      cols: t.initCols || 4,
+      splitOn: false,
+      yuan: 0,
+      jiao: 0,
+      fen: 0
+    }));
+  }
 
   // =========================================================
   // 数据 3：帕森斯段落排排站（4 块正确结构句 + 1 块跑题流水账干扰块）
@@ -543,10 +670,15 @@ window.CognitiveLab = (function () {
     if (kind === "two_tier") {
       title = "二阶原理诊断 · 破除假掌握";
       subject = "math";
-      const ordered = window.LearningEngine
-        ? window.LearningEngine.sortPoolByFsrs(TWO_TIER_ITEMS, x => `t2:${x.id}`)
-        : shuffle(TWO_TIER_ITEMS);
-      items = ordered.slice(0, 4).map(x => ({
+      const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+        ? window.LearningEngine.pickSmartQuestions(TWO_TIER_ITEMS, 4, {
+            bucket: "cog_two_tier",
+            keyFn: x => `t2:${x.id}`,
+            topicFn: x => `${x.subject}:${x.tag}`,
+            dueRatio: 0.35
+          })
+        : shuffle(TWO_TIER_ITEMS).slice(0, 4);
+      items = picked.map(x => ({
         ...x,
         stage: 1,
         t1Options: shuffle(x.t1Options),
@@ -556,19 +688,19 @@ window.CognitiveLab = (function () {
     } else if (kind === "math_sim") {
       title = "数学直觉微仿真沙盒";
       subject = "math";
-      items = MATH_SIM_TASKS.slice(0, 4).map(t => ({
-        ...t,
-        rows: t.initRows || 4,
-        cols: t.initCols || 4,
-        splitOn: false,
-        yuan: 0,
-        jiao: 0,
-        fen: 0
-      }));
+      items = buildMathSimSession();
     } else if (kind === "parsons") {
       title = "帕森斯段落排排站 · 踢掉流水账";
       subject = "chinese";
-      items = shuffle(PARSONS_ITEMS).slice(0, 3).map(p => {
+      const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+        ? window.LearningEngine.pickSmartQuestions(PARSONS_ITEMS, 3, {
+            bucket: "cog_parsons",
+            keyFn: x => `par:${x.id}`,
+            topicFn: x => `u${x.unit}`,
+            dueRatio: 0.3
+          })
+        : shuffle(PARSONS_ITEMS).slice(0, 3);
+      items = picked.map(p => {
         const blocks = shuffle([
           ...p.correctOrder.map((txt, idx) => ({ id: "b" + idx, text: txt, correctIdx: idx, isDistractor: false })),
           { id: "bd", text: p.distractor, correctIdx: -1, isDistractor: true }
@@ -583,7 +715,15 @@ window.CognitiveLab = (function () {
     } else if (kind === "error_detective") {
       title = "马虎小熊错例侦探";
       subject = "chinese";
-      items = shuffle(ERROR_CASES).slice(0, 4).map(c => ({
+      const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+        ? window.LearningEngine.pickSmartQuestions(ERROR_CASES, 4, {
+            bucket: "cog_error_detective",
+            keyFn: x => `ed:${x.id}`,
+            topicFn: x => `${x.subject}:${x.title}`,
+            dueRatio: 0.35
+          })
+        : shuffle(ERROR_CASES).slice(0, 4);
+      items = picked.map(c => ({
         ...c,
         stage: 1, // 1=找错步, 2=选病因, 3=帮修正
         causeOptions: shuffle(c.causeOptions),

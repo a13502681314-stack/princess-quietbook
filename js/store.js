@@ -59,7 +59,11 @@ window.AppStore = (function () {
       // 小公主作文集（持久化保存宣纸稿纸佳作）
       essays: [],
       // 今日吹泡泡扩句领星记录 { 'YYYY-MM-DD': ['wb1', ...] }
-      bubbleRewards: {}
+      bubbleRewards: {},
+      // 近期已出题冷却队列（防连续重进出重复题）：{ [bucket]: [key, ...] }
+      recentPool: {},
+      // 今日六关轮换偏移（默认按天自动轮换，点「换一组」当天可叠加切换）
+      dailyQuestShift: { date: todayStr(), offset: 0 }
     };
   }
 
@@ -78,7 +82,11 @@ window.AppStore = (function () {
         fsrs: parsed.fsrs && typeof parsed.fsrs === "object" ? parsed.fsrs : {},
         rapidGuessLog: Array.isArray(parsed.rapidGuessLog) ? parsed.rapidGuessLog : [],
         misconceptions: parsed.misconceptions && typeof parsed.misconceptions === "object" ? parsed.misconceptions : {},
-        labStats: Object.assign({}, base.labStats, parsed.labStats || {})
+        labStats: Object.assign({}, base.labStats, parsed.labStats || {}),
+        recentPool: parsed.recentPool && typeof parsed.recentPool === "object" ? parsed.recentPool : {},
+        dailyQuestShift: parsed.dailyQuestShift && typeof parsed.dailyQuestShift === "object"
+          ? parsed.dailyQuestShift
+          : { date: todayStr(), offset: 0 }
       });
     } catch (e) {
       return defaultState();
@@ -388,6 +396,45 @@ window.AppStore = (function () {
     return { rewarded: true, stars: 2, countToday: list.length, newSticker };
   }
 
+  function getRecentKeys(bucket) {
+    if (!bucket) return [];
+    if (!state.recentPool || typeof state.recentPool !== "object") state.recentPool = {};
+    const list = state.recentPool[bucket];
+    return Array.isArray(list) ? list.slice() : [];
+  }
+
+  function pushRecentKeys(bucket, keys, maxLen) {
+    if (!bucket || !Array.isArray(keys) || !keys.length) return;
+    if (!state.recentPool || typeof state.recentPool !== "object") state.recentPool = {};
+    const cur = Array.isArray(state.recentPool[bucket]) ? state.recentPool[bucket].slice() : [];
+    const cap = Math.max(12, maxLen || 36);
+    keys.forEach(k => {
+      if (!k) return;
+      const idx = cur.indexOf(k);
+      if (idx >= 0) cur.splice(idx, 1);
+      cur.push(k);
+    });
+    while (cur.length > cap) cur.shift();
+    state.recentPool[bucket] = cur;
+    save();
+  }
+
+  function getDailyQuestOffset() {
+    const today = todayStr();
+    if (!state.dailyQuestShift || state.dailyQuestShift.date !== today) {
+      state.dailyQuestShift = { date: today, offset: 0 };
+    }
+    return Number(state.dailyQuestShift.offset) || 0;
+  }
+
+  function bumpDailyQuestOffset() {
+    const today = todayStr();
+    const cur = getDailyQuestOffset();
+    state.dailyQuestShift = { date: today, offset: (cur + 1) % 12 };
+    save();
+    return state.dailyQuestShift.offset;
+  }
+
   function exportBackupCode() {
     const json = JSON.stringify(state);
     return btoa(unescape(encodeURIComponent(json)));
@@ -441,6 +488,10 @@ window.AppStore = (function () {
     saveEssay,
     deleteEssay,
     claimBubbleReward,
+    getRecentKeys,
+    pushRecentKeys,
+    getDailyQuestOffset,
+    bumpDailyQuestOffset,
     exportBackupCode,
     importBackupCode
   };

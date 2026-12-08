@@ -90,11 +90,45 @@ window.AppWriting = (function () {
     });
   }
 
+  function pickSmartBubbleIndex(excludeIdx) {
+    const list = window.APP_DATA.writingBubbles || [];
+    if (list.length <= 1) return 0;
+    const todayKey = window.AppStore.todayStr();
+    const st = window.AppStore.getState();
+    const todayDone = (st.bubbleRewards && st.bubbleRewards[todayKey]) || [];
+    const recentIds = window.AppStore.getRecentKeys ? window.AppStore.getRecentKeys("writing_bubbles") : [];
+    const recentSet = new Set(recentIds.slice(-Math.min(4, list.length - 1)));
+
+    // 优先：今日未领奖 + 非刚看过 + 非当前项
+    let cands = list
+      .map((b, i) => ({ b, i }))
+      .filter(x => x.i !== excludeIdx && !todayDone.includes(x.b.id) && !recentSet.has(x.b.id));
+    if (!cands.length) {
+      cands = list
+        .map((b, i) => ({ b, i }))
+        .filter(x => x.i !== excludeIdx && !todayDone.includes(x.b.id));
+    }
+    if (!cands.length) {
+      cands = list
+        .map((b, i) => ({ b, i }))
+        .filter(x => x.i !== excludeIdx);
+    }
+    const picked = cands[Math.floor(Math.random() * cands.length)] || { b: list[0], i: 0 };
+    if (window.AppStore.pushRecentKeys && picked.b) {
+      window.AppStore.pushRecentKeys("writing_bubbles", [picked.b.id], 12);
+    }
+    return picked.i;
+  }
+
   function open(initialTab, onClose, initialUnit) {
     onCloseCallback = onClose || function () {};
     activeTab = initialTab || "prompts";
     activePrompt = null;
     viewingEssayId = null;
+    if (activeTab === "bubbles") {
+      bubbleIdx = pickSmartBubbleIndex(-1);
+      bubblePicks = [null, null, null];
+    }
     if (initialTab === "prompts" && initialUnit && initialUnit > 0) {
       const found = (window.APP_DATA.writingPrompts || []).find(p => p.unit === Number(initialUnit));
       if (found) startPrompt(found);
@@ -211,8 +245,9 @@ window.AppWriting = (function () {
     const senseTones = ["orb-blue", "orb-green", "orb-red"];
 
     return `
-      <div class="writing-intro-strip">
-        <strong>看大图吹泡泡：</strong>先仔细观察这张高清实景照片里的光影和细节，再点 3 步卡片，把干瘪短句变成 80+ 字生动好段！
+      <div class="writing-intro-strip bubble-intro-row">
+        <div><strong>看大图吹泡泡：</strong>仔细看照片光影与细节，点 3 步卡片把短句吹成 80+ 字好段！</div>
+        <button class="quest-rotate-btn" id="wb-random-topic" type="button">🎲 随机换一图</button>
       </div>
 
       <div class="unit-pills writing-topic-pills">
@@ -586,7 +621,11 @@ window.AppWriting = (function () {
       btn.onclick = () => {
         window.AppSound.stopSpeech();
         window.AppSound.playClick();
-        activeTab = btn.getAttribute("data-wr-tab");
+        const nextTab = btn.getAttribute("data-wr-tab");
+        if (nextTab === "bubbles" && activeTab !== "bubbles" && bubblePicks.every(x => x === null)) {
+          bubbleIdx = pickSmartBubbleIndex(bubbleIdx);
+        }
+        activeTab = nextTab;
         activePrompt = null;
         viewingEssayId = null;
         render();
@@ -652,12 +691,23 @@ window.AppWriting = (function () {
       };
     }
 
+    const wbRandom = overlay.querySelector("#wb-random-topic");
+    if (wbRandom) {
+      wbRandom.onclick = () => {
+        window.AppSound.stopSpeech();
+        window.AppSound.playClick();
+        bubbleIdx = pickSmartBubbleIndex(bubbleIdx);
+        bubblePicks = [null, null, null];
+        render();
+      };
+    }
+
     const wbNext = overlay.querySelector("#wb-next-topic");
     if (wbNext) {
       wbNext.onclick = () => {
         window.AppSound.stopSpeech();
         window.AppSound.playClick();
-        bubbleIdx = (bubbleIdx + 1) % window.APP_DATA.writingBubbles.length;
+        bubbleIdx = pickSmartBubbleIndex(bubbleIdx);
         bubblePicks = [null, null, null];
         render();
       };

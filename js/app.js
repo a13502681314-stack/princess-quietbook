@@ -55,15 +55,89 @@ window.AppUI = (function () {
   const SVG_VOL_ON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
   const SVG_VOL_OFF = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>`;
 
-  // 每日 6 关中华传统色卡索引
-  const DAILY_QUESTS = [
-    { id: "q1", no: "01", subject: "math",    reqCount: 1, tone: "tone-math", colorName: "天缥 · 数学", title: "九九乘法爆破", sub: "约 4 分钟", mode: "math_mul",      opts: null },
-    { id: "q2", no: "02", subject: "math",    reqCount: 2, tone: "tone-math", colorName: "天缥 · 数学", title: "竖式分步亮灯", sub: "进退位训练", mode: "math_vertical", opts: { kind: "mix" } },
-    { id: "q3", no: "03", subject: "english", reqCount: 1, tone: "tone-eng",  colorName: "竹青 · 英语", title: "听音认图寻宝", sub: "Unit 1–6",   mode: "eng_listen",    opts: null },
-    { id: "q4", no: "04", subject: "english", reqCount: 2, tone: "tone-eng",  colorName: "竹青 · 英语", title: "字母积木拼词", sub: "88 核心词",  mode: "eng_spell",     opts: null },
-    { id: "q5", no: "05", subject: "chinese", reqCount: 1, tone: "tone-cn",   colorName: "妃色 · 语文", title: "看拼音选对字", sub: "易错写字表", mode: "cn_vocab",      opts: null },
-    { id: "q6", no: "06", subject: "chinese", reqCount: 2, tone: "tone-cn",   colorName: "妃色 · 语文", title: "古诗名句接龙", sub: "必背篇目",   mode: "cn_poem",       opts: null }
+  // 每日 6 关中华传统色卡：按天自动轮换 + 点「换一批」实时切换不同知识点（保持语2+数2+英2黄金节奏）
+  const MATH_QUEST_ROTATIONS = [
+    [
+      { title: "九九乘法爆破", sub: "防重随机口诀", launcher: "game", mode: "math_mul", opts: null },
+      { title: "竖式分步亮灯", sub: "进退位动态活题", launcher: "game", mode: "math_vertical", opts: { kind: "mix" } }
+    ],
+    [
+      { title: "混合与小数", sub: "运算顺序+钱币", launcher: "game", mode: "math_sync", opts: null },
+      { title: "图形与观察", sub: "角/周长/看物体", launcher: "game", mode: "math_shape", opts: null }
+    ],
+    [
+      { title: "两步应用题", sub: "读题拆解不发懵", launcher: "game", mode: "math_word", opts: null },
+      { title: "数学直觉沙盒", sub: "动态点阵+钱盘", launcher: "cog", mode: "math_sim", opts: null }
+    ],
+    [
+      { title: "二阶原理诊断", sub: "结论+理由不瞎蒙", launcher: "cog", mode: "two_tier", opts: null },
+      { title: "竖式分步亮灯", sub: "进退位动态活题", launcher: "game", mode: "math_vertical", opts: { kind: "mix" } }
+    ]
   ];
+
+  const ENG_QUEST_ROTATIONS = [
+    [
+      { title: "听音认图寻宝", sub: "全6单元轮抽", launcher: "game", mode: "eng_listen", opts: null },
+      { title: "字母积木拼词", sub: "88核心词防重", launcher: "game", mode: "eng_spell", opts: null }
+    ],
+    [
+      { title: "情景对话剧场", sub: "Unit 1–6 配对", launcher: "game", mode: "eng_dialogue", opts: null },
+      { title: "26字母拼读", sub: "听首尾音辨字母", launcher: "game", mode: "eng_phonics", opts: null }
+    ],
+    [
+      { title: "听音认图寻宝", sub: "全6单元轮抽", launcher: "game", mode: "eng_listen", opts: null },
+      { title: "情景对话剧场", sub: "地道礼貌回应", launcher: "game", mode: "eng_dialogue", opts: null }
+    ]
+  ];
+
+  const CN_QUEST_ROTATIONS = [
+    [
+      { title: "看拼音选对字", sub: "120词跨单元", launcher: "game", mode: "cn_vocab", opts: null },
+      { title: "古诗名句接龙", sub: "全册必背篇目", launcher: "game", mode: "cn_poem", opts: null }
+    ],
+    [
+      { title: "多音字挑战", sub: "24个课本蓝字", launcher: "game", mode: "cn_poly", opts: null },
+      { title: "语文园地闯关", sub: "病句中心句成语", launcher: "game", mode: "cn_garden", opts: null }
+    ],
+    [
+      { title: "看拼音选对字", sub: "120词跨单元", launcher: "game", mode: "cn_vocab", opts: null },
+      { title: "马虎小熊查虫", sub: "当老师抓错作业", launcher: "cog", mode: "error_detective", opts: null }
+    ],
+    [
+      { title: "语文园地闯关", sub: "病句中心句成语", launcher: "game", mode: "cn_garden", opts: null },
+      { title: "段落排排站", sub: "踢掉流水账练骨", launcher: "cog", mode: "parsons", opts: null }
+    ]
+  ];
+
+  function getDailyQuests() {
+    const daySeed = Math.max(0, (window.AppStore.getDayNumber() || 1) - 1);
+    const shift = window.AppStore.getDailyQuestOffset ? window.AppStore.getDailyQuestOffset() : 0;
+    const idx = daySeed + shift;
+    const mPair = MATH_QUEST_ROTATIONS[idx % MATH_QUEST_ROTATIONS.length];
+    const ePair = ENG_QUEST_ROTATIONS[idx % ENG_QUEST_ROTATIONS.length];
+    const cPair = CN_QUEST_ROTATIONS[idx % CN_QUEST_ROTATIONS.length];
+    return [
+      Object.assign({ id: "q1", no: "01", subject: "math",    reqCount: 1, tone: "tone-math", colorName: "天缥 · 数学" }, mPair[0]),
+      Object.assign({ id: "q2", no: "02", subject: "math",    reqCount: 2, tone: "tone-math", colorName: "天缥 · 数学" }, mPair[1]),
+      Object.assign({ id: "q3", no: "03", subject: "english", reqCount: 1, tone: "tone-eng",  colorName: "竹青 · 英语" }, ePair[0]),
+      Object.assign({ id: "q4", no: "04", subject: "english", reqCount: 2, tone: "tone-eng",  colorName: "竹青 · 英语" }, ePair[1]),
+      Object.assign({ id: "q5", no: "05", subject: "chinese", reqCount: 1, tone: "tone-cn",   colorName: "妃色 · 语文" }, cPair[0]),
+      Object.assign({ id: "q6", no: "06", subject: "chinese", reqCount: 2, tone: "tone-cn",   colorName: "妃色 · 语文" }, cPair[1])
+    ];
+  }
+
+  function launchQuest(q) {
+    if (!q) return;
+    if (q.launcher === "cog" && window.CognitiveLab) {
+      window.AppSound.playClick();
+      window.CognitiveLab.start(q.mode, (gotoTab) => {
+        if (gotoTab) switchTab(gotoTab);
+        else renderCurrentView();
+      });
+      return;
+    }
+    launchGame(q.mode, q.opts);
+  }
 
   function escHtml(s) {
     return String(s == null ? "" : s)
@@ -151,8 +225,9 @@ window.AppUI = (function () {
     const pct = Math.round((doneCount / 6) * 100);
     const allDone = doneCount >= 6;
 
+    const activeQuests = getDailyQuests();
     let nextQuest = null;
-    const questStates = DAILY_QUESTS.map(q => {
+    const questStates = activeQuests.map(q => {
       const done = (log[q.subject] || 0) >= q.reqCount;
       let state = done ? "done" : "pending";
       if (!done && !nextQuest) {
@@ -287,7 +362,7 @@ window.AppUI = (function () {
       <section class="ed-section">
         <div class="section-head-row">
           <h2 class="ed-h2">每日绘本色卡</h2>
-          <span class="section-meta">01–06 · 语数英各 2 关</span>
+          <button class="quest-rotate-btn" id="btn-rotate-quests" title="轮换一套新的三科知识点组合">↻ 换一批知识点</button>
         </div>
 
         <div class="swatch-grid">
@@ -463,7 +538,16 @@ window.AppUI = (function () {
 
     const heroStart = container.querySelector("#btn-hero-start");
     if (heroStart && nextQuest) {
-      heroStart.onclick = () => launchGame(nextQuest.mode, nextQuest.opts);
+      heroStart.onclick = () => launchQuest(nextQuest);
+    }
+    const rotateQuestsBtn = container.querySelector("#btn-rotate-quests");
+    if (rotateQuestsBtn) {
+      rotateQuestsBtn.onclick = () => {
+        window.AppSound.playClick();
+        if (window.AppStore.bumpDailyQuestOffset) window.AppStore.bumpDailyQuestOffset();
+        window.AppUI.toast("已为你轮换一组全新的语数英知识点！");
+        renderHome(container);
+      };
     }
     const heroVouchers = container.querySelector("#btn-hero-vouchers");
     if (heroVouchers) {
@@ -486,8 +570,8 @@ window.AppUI = (function () {
 
     container.querySelectorAll("[data-quest-id]").forEach(btn => {
       btn.onclick = () => {
-        const q = DAILY_QUESTS.find(x => x.id === btn.getAttribute("data-quest-id"));
-        if (q) launchGame(q.mode, q.opts);
+        const q = activeQuests.find(x => x.id === btn.getAttribute("data-quest-id"));
+        if (q) launchQuest(q);
       };
     });
 

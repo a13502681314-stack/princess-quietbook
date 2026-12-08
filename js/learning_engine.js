@@ -96,7 +96,16 @@ window.LearningEngine = (function () {
     return list;
   }
 
-  // 按 FSRS 优先级对候选题目排序：到期快忘 > 高失误 > 全新未学 > 已牢固掌握
+  function shuffleList(arr) {
+    const a = (arr || []).slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // 按 FSRS 优先级对候选题目排序：到期快忘 > 高失误 > 全新未学(随机打乱) > 已牢固掌握
   function sortPoolByFsrs(items, keyFn) {
     const st = window.AppStore ? window.AppStore.getState() : { fsrs: {} };
     const map = st.fsrs || {};
@@ -104,7 +113,7 @@ window.LearningEngine = (function () {
     const due = [];
     const fresh = [];
     const solid = [];
-    items.forEach(it => {
+    shuffleList(items).forEach(it => {
       const k = keyFn(it);
       const rec = map[k];
       if (!rec) {
@@ -121,6 +130,145 @@ window.LearningEngine = (function () {
     due.sort((a, b) => a.r - b.r);
     solid.sort((a, b) => a.r - b.r);
     return [...due.map(x => x.it), ...fresh, ...solid.map(x => x.it)];
+  }
+
+  // ---- 智能分层防重轮抽器：70% 跨知识点防重随机 + 30% FSRS/红灯精准召回 ----
+  // 彻底解决：① 每次进入出题固定 ② 连续两局撞题 ③ 单局扎堆考同一单元/知识点
+  function pickSmartQuestions(pool, count, opts) {
+    const src = Array.isArray(pool) ? pool.slice() : [];
+    const need = Math.min(count || 0, src.length);
+    if (need <= 0) return [];
+
+    const cfg = opts || {};
+    const bucket = cfg.bucket || "";
+    const keyFn = cfg.keyFn || ((x, idx) => String(x && x.id != null ? x.id : idx));
+    const fsrsKeyFn = cfg.fsrsKeyFn || keyFn;
+    const topicFn = cfg.topicFn || (x => (x && (x.tag || x.unit || x.subject)) || "all");
+    const extraPriorityFn = cfg.extraPriorityFn || null;
+    const dueRatio = typeof cfg.dueRatio === "number" ? cfg.dueRatio : 0.35;
+
+    const st = window.AppStore ? window.AppStore.getState() : { fsrs: {} };
+    const fsrsMap = st.fsrs || {};
+    const now = Date.now();
+
+    // 读取近期冷却记录（数组尾部为最新刚见过的题）
+    const recentList = bucket && window.AppStore && window.AppStore.getRecentKeys
+      ? window.AppStore.getRecentKeys(bucket)
+      : [];
+    const maxCooldown = Math.max(0, src.length - need);
+    const cooldownCap = Math.min(maxCooldown, Math.max(need * 4, cfg.cooldownSize || 24));
+    const hotRecent = cooldownCap > 0 ? recentList.slice(-cooldownCap) : [];
+    const hotSet = new Set(hotRecent);
+    const recentOrder = new Map();
+    recentList.forEach((k, idx) => recentOrder.set(k, idx));
+
+    // 为所有候选打标并先彻底随机打乱，打破静态数组固有顺序
+    const wrapped = shuffleList(src).map((item, idx) => {
+      const k = String(keyFn(item, idx));
+      const fk = String(fsrsKeyFn(item, idx));
+      const rec = fsrsMap[fk];
+      const extraDue = extraPriorityFn ? Boolean(extraPriorityFn(item)) : false;
+      let tier = "fresh";
+      let ret = 0.5;
+      if (rec) {
+        ret = retrievability(rec, now);
+        if (rec.dueAt <= now || ret < 0.86 || rec.s < 1.2 || extraDue) {
+          tier = "due";
+        } else {
+          tier = "solid";
+        }
+      } else if (extraDue) {
+        tier = "due";
+        ret = 0.25;
+      }
+      const inCooldown = hotSet.has(k);
+      const recencyIdx = recentOrder.has(k) ? recentOrder.get(k) : -1;
+      const topic = String(topicFn(item) || "all");
+      return { item, k, tier, ret, inCooldown, recencyIdx, topic };
+    });
+
+    const chosen = [];
+    const chosenKeys = new Set();
+    const topicCounts = {};
+
+    function takeDiverse(candidates, limit) {
+      let taken = 0;
+      const remain = candidates.filter(c => !chosenKeys.has(c.k));
+      while (taken < limit && chosen.length < need && remain.length > 0) {
+        // 挑出当前局中该知识点出现次数最少的候选题（平手保持已打乱顺序）
+        let bestIdx = 0;
+        let bestTopicCount = topicCounts[remain[0].topic] || 0;
+        for (let i = 1; i < remain.length; i++) {
+          const tc = topicCounts[remain[i].topic] || 0;
+          if (tc < bestTopicCount) {
+            bestTopicCount = tc;
+            bestIdx = i;
+            if (bestTopicCount === 0) break;
+          }
+        }
+        const picked = remain.splice(bestIdx, 1)[0];
+        chosen.push(picked);
+        chosenKeys.add(picked.k);
+        topicCounts[picked.topic] = (topicCounts[picked.topic] || 0) + 1;
+        taken += 1;
+      }
+      return taken;
+    }
+
+    const coolOutDue = wrapped.filter(w => !w.inCooldown && w.tier === "due").sort((a, b) => a.ret - b.ret);
+    const coolOutFresh = wrapped.filter(w => !w.inCooldown && w.tier === "fresh");
+    const coolOutSolid = wrapped.filter(w => !w.inCooldown && w.tier === "solid").sort((a, b) => a.ret - b.ret);
+
+    // 1. 最多 30%~35% 名额给 FSRS 到期/快忘/红灯召回（至少保留新鲜感，不全部堆满旧题）
+    const dueQuota = coolOutDue.length > 0 ? Math.min(coolOutDue.length, Math.max(1, Math.round(need * dueRatio))) : 0;
+    if (dueQuota > 0) {
+      takeDiverse(coolOutDue, dueQuota);
+    }
+
+    // 2. 主体名额优先从冷却外的全新未学题按跨知识点轮抽
+    if (chosen.length < need) {
+      takeDiverse(coolOutFresh, need - chosen.length);
+    }
+
+    // 3. 若冷却外新题不足，再补冷却外剩余的到期题与已学题
+    if (chosen.length < need) {
+      takeDiverse(coolOutDue, need - chosen.length);
+    }
+    if (chosen.length < need) {
+      takeDiverse(coolOutSolid, need - chosen.length);
+    }
+
+    // 4. 若题库总数较小导致冷却外不足，则按“最久没见优先”从冷却内补齐，绝不反复卡在同一批
+    if (chosen.length < need) {
+      const coolIn = wrapped
+        .filter(w => !chosenKeys.has(w.k))
+        .sort((a, b) => a.recencyIdx - b.recencyIdx);
+      takeDiverse(coolIn, need - chosen.length);
+    }
+
+    // 5. 位置打散：让到期旧题自然穿插在整局中，而不是总堵在第 1 题
+    const finalWrapped = shuffleList(chosen);
+    const prevLastKey = recentList.length > 0 ? recentList[recentList.length - 1] : null;
+    const prevFirstKey = recentList.length >= need ? recentList[recentList.length - need] : null;
+    if (finalWrapped.length > 1 && (finalWrapped[0].k === prevFirstKey || finalWrapped[0].k === prevLastKey)) {
+      const swapIdx = finalWrapped.findIndex((x, i) => i > 0 && x.k !== prevFirstKey && x.k !== prevLastKey);
+      if (swapIdx > 0) {
+        const tmp = finalWrapped[0];
+        finalWrapped[0] = finalWrapped[swapIdx];
+        finalWrapped[swapIdx] = tmp;
+      }
+    }
+
+    // 6. 写入全局持久化冷却队列
+    if (bucket && window.AppStore && window.AppStore.pushRecentKeys) {
+      window.AppStore.pushRecentKeys(
+        bucket,
+        finalWrapped.map(x => x.k),
+        Math.max(24, Math.min(60, src.length))
+      );
+    }
+
+    return finalWrapped.map(x => x.item);
   }
 
   // ---- 2. 反盲猜物理最低阅读时长计算（依据三年级实证读速 ~205.5 字/分） ----
@@ -322,6 +470,7 @@ window.LearningEngine = (function () {
     reviewNode,
     getDueNodes,
     sortPoolByFsrs,
+    pickSmartQuestions,
     getMinReadMs,
     buildL1Clue,
     getConceptAnchor,

@@ -84,22 +84,31 @@ window.AppGames = (function () {
     if (singlePair) {
       pairs.push(singlePair);
     } else {
-      const red = [];
-      const yellow = [];
-      const fresh = [];
-      const green = [];
+      const allPairs = [];
       for (let a = 2; a <= 9; a++) {
         for (let b = a; b <= 9; b++) {
           const rec = st.mulMatrix[`${a}x${b}`];
-          const item = Math.random() < 0.5 ? [a, b] : [b, a];
-          if (!rec) fresh.push(item);
-          else if (rec.status === "red") red.push(item);
-          else if (rec.status === "yellow") yellow.push(item);
-          else green.push(item);
+          const disp = Math.random() < 0.5 ? [a, b] : [b, a];
+          allPairs.push({
+            id: `${a}x${b}`,
+            a: disp[0],
+            b: disp[1],
+            topic: `row_${a}`,
+            isWeak: Boolean(rec && (rec.status === "red" || rec.status === "yellow"))
+          });
         }
       }
-      const ordered = [...shuffle(red), ...shuffle(yellow), ...shuffle(fresh), ...shuffle(green)];
-      for (let i = 0; i < Math.min(count, ordered.length); i++) pairs.push(ordered[i]);
+      const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+        ? window.LearningEngine.pickSmartQuestions(allPairs, count, {
+            bucket: "math_mul",
+            keyFn: x => x.id,
+            fsrsKeyFn: x => `mul:${x.id}`,
+            topicFn: x => x.topic,
+            extraPriorityFn: x => x.isWeak,
+            dueRatio: 0.35
+          })
+        : shuffle(allPairs).slice(0, count);
+      picked.forEach(p => pairs.push([p.a, p.b]));
     }
     return pairs.map(([a, b]) => {
       const ans = a * b;
@@ -120,10 +129,60 @@ window.AppGames = (function () {
     });
   }
 
-  // 生成竖式分步题目（3位进位加 / 3位退位减 / 2-3位乘1位 / 两位数除以1位）
+  // 动态构建北师大三上两位数除以一位数整除拆分池（20+ 合法算式）
+  function buildDivSplitPool() {
+    const pool = [];
+    [2, 3, 4].forEach(b => {
+      const maxQ = Math.floor(9 / b);
+      for (let q1 = 1; q1 <= maxQ; q1++) {
+        for (let q2 = 1; q2 <= maxQ; q2++) {
+          const tens = q1 * b * 10;
+          const ones = q2 * b;
+          const a = tens + ones;
+          pool.push({ id: `div_${a}_${b}`, a, b, tens, ones, topic: `div_by_${b}` });
+        }
+      }
+    });
+    return pool;
+  }
+
+  function makeDivSplitQuestion(d) {
+    const ans = d.a / d.b;
+    const optSet = new Set([ans]);
+    shuffle([ans + 2, ans - 2, ans + 10, ans - 10, ans + 1, ans + 3, ans * 2]).forEach(v => {
+      if (v > 0 && v !== ans && optSet.size < 4) optSet.add(v);
+    });
+    while (optSet.size < 4) optSet.add(randInt(11, 49));
+    return {
+      type: "div_split",
+      a: d.a,
+      b: d.b,
+      tens: d.tens,
+      ones: d.ones,
+      answer: ans,
+      options: shuffle(Array.from(optSet)),
+      tip: `拆分小魔法：把 ${d.a} 拆成 ${d.tens} 和 ${d.ones}；${d.tens} ÷ ${d.b} = ${d.tens / d.b}，${d.ones} ÷ ${d.b} = ${d.ones / d.b}，合起来就是 ${ans}！`
+    };
+  }
+
+  // 生成竖式分步题目（3位进位加 / 3位退位减 / 2-3位乘1位 / 动态两位数除以1位拆分）
   function buildVerticalQuestions(kind) {
     const list = [];
-    const modes = kind === "mix" ? ["add", "sub", "mul", "div"] : [kind, kind, kind, kind];
+    const modes = kind === "mix" ? shuffle(["add", "sub", "mul", "div"]) : [kind, kind, kind, kind];
+    const divNeed = modes.filter(m => m === "div").length;
+    const divPool = divNeed > 0 ? buildDivSplitPool() : [];
+    const divPicked = divNeed > 0
+      ? (window.LearningEngine && window.LearningEngine.pickSmartQuestions
+          ? window.LearningEngine.pickSmartQuestions(divPool, divNeed, {
+              bucket: "math_div_split",
+              keyFn: x => x.id,
+              topicFn: x => x.topic,
+              dueRatio: 0.25
+            })
+          : shuffle(divPool).slice(0, divNeed))
+      : [];
+    let divIdx = 0;
+
     modes.forEach(m => {
       if (m === "add") {
         // 保证至少一次进位
@@ -146,30 +205,8 @@ window.AppGames = (function () {
         const b = randInt(3, 8);
         list.push(makeMulSteps(a, b));
       } else {
-        // 北师大三上整除拆分法（如 48÷4, 63÷3, 84÷2, 96÷3, 56÷7）
-        const divs = [
-          { a: 48, b: 4, tens: 40, ones: 8 },
-          { a: 63, b: 3, tens: 60, ones: 3 },
-          { a: 84, b: 2, tens: 80, ones: 4 },
-          { a: 69, b: 3, tens: 60, ones: 9 },
-          { a: 88, b: 4, tens: 80, ones: 8 },
-          { a: 46, b: 2, tens: 40, ones: 6 },
-          { a: 93, b: 3, tens: 90, ones: 3 },
-          { a: 84, b: 4, tens: 80, ones: 4 }
-        ];
-        const d = divs[randInt(0, divs.length - 1)];
-        const ans = d.a / d.b;
-        const opts = shuffle([ans, ans + 2, ans - 2, ans + 10].filter(x => x > 0));
-        list.push({
-          type: "div_split",
-          a: d.a,
-          b: d.b,
-          tens: d.tens,
-          ones: d.ones,
-          answer: ans,
-          options: Array.from(new Set(opts)),
-          tip: `拆分小魔法：把 ${d.a} 拆成 ${d.tens} 和 ${d.ones}；${d.tens} ÷ ${d.b} = ${d.tens / d.b}，${d.ones} ÷ ${d.b} = ${d.ones / d.b}，合起来就是 ${ans}！`
-        });
+        const d = divPicked[divIdx++] || divPool[0];
+        list.push(makeDivSplitQuestion(d));
       }
     });
     return list;
@@ -266,28 +303,188 @@ window.AppGames = (function () {
     return { type: "vertical", op: "×", a, b, answer: prod, cols, aDigits, bDigits, steps, stepIdx: 0, filled: {}, carries: {}, borrows: {} };
   }
 
+  // 动态生成北师大三上混合运算两步法（6 类合法模板：无负数、无余数、千题千面）
+  function buildDynamicMixedOrderQuestions(count) {
+    const generators = [
+      // 1. A + B × C（先乘后加）
+      () => {
+        const a = randInt(12, 48);
+        const b = randInt(3, 9);
+        const c = randInt(3, 8);
+        const firstVal = b * c;
+        const finalVal = a + firstVal;
+        const trap = (a + b) * c;
+        return {
+          expr: `${a} + ${b} × ${c}`,
+          stepChoices: shuffle([`${a} + ${b}`, `${b} × ${c}`]),
+          firstStep: `${b} × ${c}`,
+          firstVal,
+          finalVal,
+          trap,
+          tip: `有加有乘，先算乘法再算加法：${b}×${c}=${firstVal}，再算 ${a}+${firstVal}=${finalVal}`
+        };
+      },
+      // 2. A - B × C（先乘后减）
+      () => {
+        const b = randInt(3, 8);
+        const c = randInt(3, 8);
+        const firstVal = b * c;
+        const a = firstVal + randInt(8, 36);
+        const finalVal = a - firstVal;
+        const trap = Math.max(1, (a - b) * c);
+        return {
+          expr: `${a} - ${b} × ${c}`,
+          stepChoices: shuffle([`${a} - ${b}`, `${b} × ${c}`]),
+          firstStep: `${b} × ${c}`,
+          firstVal,
+          finalVal,
+          trap,
+          tip: `有减有乘，先算乘法再算减法：${b}×${c}=${firstVal}，再算 ${a}-${firstVal}=${finalVal}`
+        };
+      },
+      // 3. (A + B) ÷ C（先括号后整除）
+      () => {
+        const c = randInt(3, 8);
+        const finalVal = randInt(4, 9);
+        const firstVal = c * finalVal;
+        const a = randInt(Math.max(4, Math.floor(firstVal * 0.3)), firstVal - 4);
+        const b = firstVal - a;
+        return {
+          expr: `(${a} + ${b}) ÷ ${c}`,
+          stepChoices: shuffle([`${a} + ${b}`, `${b} ÷ ${c}`]),
+          firstStep: `${a} + ${b}`,
+          firstVal,
+          finalVal,
+          trap: finalVal + randInt(2, 6),
+          tip: `有小括号老大最先算：${a}+${b}=${firstVal}，再算 ${firstVal}÷${c}=${finalVal}`
+        };
+      },
+      // 4. A + D ÷ C（先除后加）
+      () => {
+        const c = randInt(3, 9);
+        const firstVal = randInt(3, 9);
+        const d = c * firstVal;
+        const a = randInt(14, 52);
+        const finalVal = a + firstVal;
+        return {
+          expr: `${a} + ${d} ÷ ${c}`,
+          stepChoices: shuffle([`${a} + ${d}`, `${d} ÷ ${c}`]),
+          firstStep: `${d} ÷ ${c}`,
+          firstVal,
+          finalVal,
+          trap: finalVal + c,
+          tip: `有加有除，先算除法再算加法：${d}÷${c}=${firstVal}，再算 ${a}+${firstVal}=${finalVal}`
+        };
+      },
+      // 5. A × (B - C)（先括号后乘）
+      () => {
+        const a = randInt(4, 9);
+        const firstVal = randInt(3, 9);
+        const c = randInt(4, 12);
+        const b = firstVal + c;
+        const finalVal = a * firstVal;
+        const trap = a * b - c;
+        return {
+          expr: `${a} × (${b} - ${c})`,
+          stepChoices: shuffle([`${a} × ${b}`, `${b} - ${c}`]),
+          firstStep: `${b} - ${c}`,
+          firstVal,
+          finalVal,
+          trap,
+          tip: `先算小括号里面：${b}-${c}=${firstVal}，再算 ${a}×${firstVal}=${finalVal}`
+        };
+      },
+      // 6. A - D ÷ C（先除后减）
+      () => {
+        const c = randInt(3, 9);
+        const firstVal = randInt(3, 9);
+        const d = c * firstVal;
+        const a = firstVal + randInt(16, 58);
+        const finalVal = a - firstVal;
+        return {
+          expr: `${a} - ${d} ÷ ${c}`,
+          stepChoices: shuffle([`${a} - ${d}`, `${d} ÷ ${c}`]),
+          firstStep: `${d} ÷ ${c}`,
+          firstVal,
+          finalVal,
+          trap: a + firstVal,
+          tip: `有减有除，先算除法：${d}÷${c}=${firstVal}，再算 ${a}-${firstVal}=${finalVal}`
+        };
+      }
+    ];
+
+    const pickedGens = shuffle(generators).slice(0, Math.min(count, generators.length));
+    return pickedGens.map(gen => {
+      const m = gen();
+      const opts = new Set([m.finalVal]);
+      const candidates = [m.trap, m.finalVal + 6, m.finalVal - 5, m.finalVal + 10, m.firstVal + 10, m.finalVal + 3, m.finalVal - 3];
+      shuffle(candidates).forEach(v => {
+        if (v > 0 && v !== m.finalVal && opts.size < 4) opts.add(v);
+      });
+      while (opts.size < 4) opts.add(randInt(5, 95));
+      return {
+        type: "mixed_order",
+        stage: 1, // 1=选先算哪步，2=选最终答案
+        expr: m.expr,
+        stepChoices: m.stepChoices,
+        firstStep: m.firstStep,
+        firstVal: m.firstVal,
+        finalVal: m.finalVal,
+        tip: m.tip,
+        finalOptions: shuffle(Array.from(opts))
+      };
+    });
+  }
+
   function buildMathSyncQuestions(unit) {
-    const mixed = shuffle(window.APP_DATA.mathMixedOrder).slice(0, 3).map(m => ({
-      type: "mixed_order",
-      stage: 1, // 1=选先算哪步，2=选最终答案
-      ...m,
-      finalOptions: shuffle([m.finalVal, m.finalVal + 6, Math.max(1, m.finalVal - 5), m.firstVal + 10])
-    }));
-    const syncs = shuffle(window.APP_DATA.mathSyncQuestions).slice(0, 3).map(s => ({
+    const mixed = buildDynamicMixedOrderQuestions(3);
+    const syncPool = (window.APP_DATA.mathSyncQuestions || []).map((s, i) => Object.assign({ _id: `ms_${i}` }, s));
+    let filtered = syncPool;
+    if (unit === 2) {
+      const sub = syncPool.filter(x => x.unit === "测量");
+      if (sub.length >= 2) filtered = sub;
+    } else if (unit === 7) {
+      const sub = syncPool.filter(x => x.unit === "小数");
+      if (sub.length >= 2) filtered = sub;
+    } else if (unit === 6) {
+      const sub = syncPool.filter(x => x.unit === "乘除");
+      if (sub.length >= 2) filtered = sub;
+    }
+    const pickedSync = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(filtered, 3, {
+          bucket: unit ? `math_sync_u${unit}` : "math_sync",
+          keyFn: x => x._id,
+          topicFn: x => x.unit || "sync",
+          dueRatio: 0.35
+        })
+      : shuffle(filtered).slice(0, 3);
+    const syncs = pickedSync.map(s => ({
       type: "mcq_math",
       ...s,
       options: shuffle(s.options)
     }));
-    return [...mixed, ...syncs];
+    // 交替穿插混合运算与小数/测量题，每次进入不同开局
+    const combined = Math.random() < 0.5
+      ? [mixed[0], syncs[0], mixed[1], syncs[1], mixed[2], syncs[2]]
+      : [syncs[0], mixed[0], syncs[1], mixed[1], syncs[2], mixed[2]];
+    return combined.filter(Boolean);
   }
 
   function buildMathShapeQuestions(count, unit) {
-    let pool = (window.APP_DATA.mathShapes || []).slice();
+    let pool = (window.APP_DATA.mathShapes || []).map((x, i) => Object.assign({ _id: x.id || `msh_${i}` }, x));
     if (unit && unit > 0) {
       const sub = pool.filter(x => x.unit === unit);
       if (sub.length >= 2) pool = sub;
     }
-    return shuffle(pool).slice(0, count).map(s => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `math_shape_u${unit}` : "math_shape",
+          keyFn: x => x._id,
+          topicFn: x => x.unitLabel || `u${x.unit || 0}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(s => ({
       type: "mcq_math",
       unit: s.unitLabel || "图形与观察",
       q: s.q,
@@ -298,12 +495,20 @@ window.AppGames = (function () {
   }
 
   function buildMathWordQuestions(count, unit) {
-    let pool = (window.APP_DATA.mathWordProblems || []).slice();
+    let pool = (window.APP_DATA.mathWordProblems || []).map((x, i) => Object.assign({ _id: x.id || `mwp_${i}` }, x));
     if (unit && unit > 0) {
       const sub = pool.filter(x => x.unit === unit);
       if (sub.length >= 2) pool = sub;
     }
-    return shuffle(pool).slice(0, count).map(w => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `math_word_u${unit}` : "math_word",
+          keyFn: x => x._id,
+          topicFn: x => x.unitLabel || `u${x.unit || 0}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(w => ({
       type: "math_word",
       stage: 1,
       ...w,
@@ -312,25 +517,31 @@ window.AppGames = (function () {
     }));
   }
 
-  // ---- 英语题目构造器（优先抽红灯词 + 本周单元词 / 支持按单元直筛） ----
-  function pickEnglishWords(count, unitFilter) {
+  // ---- 英语题目构造器（防重冷却 + 跨单元均衡轮抽 + 红灯词/FSRS 精准召回） ----
+  function pickEnglishWords(count, unitFilter, bucketName, extraFilter) {
     const st = window.AppStore.getState();
     let pool = window.APP_DATA.englishWords.slice();
+    if (extraFilter) pool = pool.filter(extraFilter);
     if (unitFilter && unitFilter.length) {
       const sub = pool.filter(w => unitFilter.includes(w.unit));
       if (sub.length >= Math.min(count, 3)) pool = sub;
     }
-    const red = pool.filter(w => st.engMastery[w.id]?.status === "red");
-    const fresh = pool.filter(w => !st.engMastery[w.id]);
-    const rest = pool.filter(w => st.engMastery[w.id] && st.engMastery[w.id].status !== "red");
-    const ordered = [...shuffle(red), ...shuffle(fresh), ...shuffle(rest)];
-    return ordered.slice(0, count);
+    if (window.LearningEngine && window.LearningEngine.pickSmartQuestions) {
+      return window.LearningEngine.pickSmartQuestions(pool, count, {
+        bucket: bucketName || "eng_words",
+        keyFn: w => w.id,
+        fsrsKeyFn: w => `eng:${w.id}`,
+        topicFn: w => `u${w.unit}`,
+        extraPriorityFn: w => st.engMastery[w.id]?.status === "red",
+        dueRatio: 0.35
+      });
+    }
+    return shuffle(pool).slice(0, count);
   }
 
   function buildEngListenQuestions(count, unit) {
-    const week = window.AppStore.getCurrentPlanWeek();
-    const uFilter = unit && unit > 0 ? [unit] : week.engUnits;
-    const targets = pickEnglishWords(count, uFilter);
+    const uFilter = unit && unit > 0 ? [unit] : null;
+    const targets = pickEnglishWords(count, uFilter, unit ? `eng_listen_u${unit}` : "eng_listen");
     const all = window.APP_DATA.englishWords;
     return targets.map((w, idx) => {
       const others = shuffle(all.filter(x => x.id !== w.id && x.meaning !== w.meaning)).slice(0, 3);
@@ -343,11 +554,20 @@ window.AppGames = (function () {
   }
 
   function buildEngDialogueQuestions(count, unit) {
-    const week = window.AppStore.getCurrentPlanWeek();
-    const uFilter = unit && unit > 0 ? [unit] : week.engUnits;
-    let pool = window.APP_DATA.englishDialogues.filter(d => uFilter.includes(d.unit));
-    if (pool.length < 3) pool = window.APP_DATA.englishDialogues;
-    return shuffle(pool).slice(0, count).map(d => ({
+    let pool = window.APP_DATA.englishDialogues.map((d, i) => Object.assign({ _id: d.id || `edlg_${i}` }, d));
+    if (unit && unit > 0) {
+      const sub = pool.filter(d => d.unit === unit);
+      if (sub.length >= 2) pool = sub;
+    }
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `eng_dlg_u${unit}` : "eng_dialogue",
+          keyFn: d => d._id,
+          topicFn: d => `u${d.unit}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(d => ({
       type: "eng_dialogue",
       ...d,
       options: shuffle(d.options)
@@ -355,12 +575,15 @@ window.AppGames = (function () {
   }
 
   function buildEngSpellQuestions(count, unit) {
-    const week = window.AppStore.getCurrentPlanWeek();
-    const uFilter = unit && unit > 0 ? [unit] : week.engUnits;
-    // 优先选 3-7 个字母的词，降低三年级女孩挫败感
-    let pool = pickEnglishWords(20, uFilter).filter(w => /^[a-z]{3,7}$/i.test(w.word));
-    if (pool.length < count) pool = window.APP_DATA.englishWords.filter(w => /^[a-z]{3,7}$/i.test(w.word));
-    return pool.slice(0, count).map(w => {
+    const uFilter = unit && unit > 0 ? [unit] : null;
+    // 优先选 3-7 个字母的词，降低三年级女孩挫败感，且跨单元防重轮抽
+    const targets = pickEnglishWords(
+      count,
+      uFilter,
+      unit ? `eng_spell_u${unit}` : "eng_spell",
+      w => /^[a-z]{3,7}$/i.test(w.word)
+    );
+    return targets.map(w => {
       const letters = w.word.toLowerCase().split("");
       const tiles = shuffle(letters.map((ch, idx) => ({ id: idx, ch })));
       return {
@@ -374,12 +597,20 @@ window.AppGames = (function () {
   }
 
   function buildEngPhonicsQuestions(count, unit) {
-    let pool = (window.APP_DATA.englishPhonics || []).slice();
+    let pool = (window.APP_DATA.englishPhonics || []).map((p, i) => Object.assign({ _id: p.id || `eph_${i}` }, p));
     if (unit && unit > 0) {
       const sub = pool.filter(p => p.unit === unit);
       if (sub.length >= 3) pool = sub;
     }
-    return shuffle(pool).slice(0, count).map(p => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `eng_phonics_u${unit}` : "eng_phonics",
+          keyFn: p => p._id,
+          topicFn: p => `u${p.unit}_${p.pos || "first"}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(p => ({
       type: "eng_phonics",
       ...p,
       target: p.letter[0].toLowerCase(),
@@ -387,17 +618,23 @@ window.AppGames = (function () {
     }));
   }
 
-  // ---- 语文题目构造器（支持按单元直筛 + FSRS 遗忘优先） ----
+  // ---- 语文题目构造器（防重冷却 + 跨单元轮抽 + 30% FSRS 精准召回） ----
   function buildCnVocabQuestions(count, unit) {
     let all = window.APP_DATA.chineseVocab.slice();
     if (unit && unit > 0) {
       const sub = all.filter(v => v.unit === unit);
       if (sub.length >= 3) all = sub;
     }
-    const ordered = window.LearningEngine
-      ? window.LearningEngine.sortPoolByFsrs(shuffle(all), v => `cn:${v.id}`)
-      : shuffle(all);
-    return ordered.slice(0, count).map(v => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(all, count, {
+          bucket: unit ? `cn_vocab_u${unit}` : "cn_vocab",
+          keyFn: v => v.id,
+          fsrsKeyFn: v => `cn:${v.id}`,
+          topicFn: v => `u${v.unit}`,
+          dueRatio: 0.35
+        })
+      : shuffle(all).slice(0, count);
+    return picked.map(v => ({
       type: "cn_vocab",
       ...v,
       options: shuffle(v.options)
@@ -410,10 +647,16 @@ window.AppGames = (function () {
       const sub = pool.filter(p => p.unit === unit);
       if (sub.length >= 2) pool = sub;
     }
-    const ordered = window.LearningEngine
-      ? window.LearningEngine.sortPoolByFsrs(shuffle(pool), p => `cn:${p.id}`)
-      : shuffle(pool);
-    return ordered.slice(0, count).map(p => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `cn_poem_u${unit}` : "cn_poem",
+          keyFn: p => p.id,
+          fsrsKeyFn: p => `cn:${p.id}`,
+          topicFn: p => `u${p.unit}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(p => ({
       type: "cn_poem",
       ...p,
       options: shuffle(p.options)
@@ -426,10 +669,16 @@ window.AppGames = (function () {
       const sub = pool.filter(p => p.unit === unit);
       if (sub.length >= 2) pool = sub;
     }
-    const ordered = window.LearningEngine
-      ? window.LearningEngine.sortPoolByFsrs(shuffle(pool), p => `cn:${p.id}`)
-      : shuffle(pool);
-    return ordered.slice(0, count).map(p => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `cn_poly_u${unit}` : "cn_poly",
+          keyFn: p => p.id,
+          fsrsKeyFn: p => `cn:${p.id}`,
+          topicFn: p => `u${p.unit}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(p => ({
       type: "cn_poly",
       ...p,
       options: shuffle(p.options)
@@ -442,10 +691,16 @@ window.AppGames = (function () {
       const sub = pool.filter(g => g.unit === unit);
       if (sub.length >= 2) pool = sub;
     }
-    const ordered = window.LearningEngine
-      ? window.LearningEngine.sortPoolByFsrs(shuffle(pool), g => `cn:${g.id}`)
-      : shuffle(pool);
-    return ordered.slice(0, count).map(g => ({
+    const picked = window.LearningEngine && window.LearningEngine.pickSmartQuestions
+      ? window.LearningEngine.pickSmartQuestions(pool, count, {
+          bucket: unit ? `cn_garden_u${unit}` : "cn_garden",
+          keyFn: g => g.id,
+          fsrsKeyFn: g => `cn:${g.id}`,
+          topicFn: g => `u${g.unit}_${g.kind || "g"}`,
+          dueRatio: 0.35
+        })
+      : shuffle(pool).slice(0, count);
+    return picked.map(g => ({
       type: "cn_garden",
       ...g,
       options: shuffle(g.options)
