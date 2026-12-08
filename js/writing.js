@@ -668,9 +668,12 @@ window.AppWriting = (function () {
     if (wbSpeak) {
       wbSpeak.onclick = () => {
         const cur = window.APP_DATA.writingBubbles[bubbleIdx];
-        const combined = cur.steps.map((s, i) => bubblePicks[i] !== null ? s.cards[bubblePicks[i]] : "").filter(Boolean).join("");
-        const res = window.AppSound.speakChinese(`原来的短句子是：${cur.boring}。施完五感魔法变成：${combined}`);
-        if (!res || !res.ok) window.AppUI.toast("当前浏览器不支持中文朗读");
+        const picked = cur.steps.map((s, i) => bubblePicks[i] !== null ? s.cards[bubblePicks[i]] : "").filter(Boolean);
+        const queue = ["原来的短句子是", cur.boring, "施完五感魔法变成", ...picked];
+        const res = window.AppSound.speakChineseQueue
+          ? window.AppSound.speakChineseQueue(queue)
+          : window.AppSound.speakChinese(queue.join("。"));
+        if (!res || !res.ok) window.AppUI.toast("请点击下方卡片逐句听读或切换系统浏览器");
         else if (res.slow) window.AppUI.toast("已切换为 0.72× 慢速清晰朗读");
       };
     }
@@ -862,9 +865,11 @@ window.AppWriting = (function () {
     const readBtn = overlay.querySelector("#wr-btn-read");
     if (readBtn) {
       readBtn.onclick = () => {
-        const text = `${draftTitle || activePrompt.defaultTitle}。${draftParagraphs.join("。")}`;
-        const res = window.AppSound.speakChinese(text);
-        if (!res || !res.ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+        const queue = [draftTitle || activePrompt.defaultTitle, ...draftParagraphs.filter(Boolean)];
+        const res = window.AppSound.speakChineseQueue
+          ? window.AppSound.speakChineseQueue(queue)
+          : window.AppSound.speakChinese(queue.join("。"));
+        if (!res || !res.ok) window.AppUI.toast("自定义改写内容需系统语音，未改写段落支持直接播放");
         else if (res.slow) window.AppUI.toast("已切换为 0.72× 慢速朗读");
       };
     }
@@ -945,8 +950,11 @@ window.AppWriting = (function () {
       detailRead.onclick = () => {
         const es = (window.AppStore.getState().essays || []).find(x => x.id === viewingEssayId);
         if (es) {
-          const res = window.AppSound.speakChinese(`${es.title}。${(es.paragraphs || []).join("。")}`);
-          if (!res || !res.ok) window.AppUI.toast("当前浏览器不支持中文语音朗读");
+          const queue = [es.title, ...(es.paragraphs || []).filter(Boolean)];
+          const res = window.AppSound.speakChineseQueue
+            ? window.AppSound.speakChineseQueue(queue)
+            : window.AppSound.speakChinese(queue.join("。"));
+          if (!res || !res.ok) window.AppUI.toast("自定义改写内容需系统语音，未改写段落支持直接播放");
           else if (res.slow) window.AppUI.toast("已切换为 0.72× 慢速朗读");
         }
       };

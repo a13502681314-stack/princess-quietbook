@@ -879,7 +879,7 @@ window.CognitiveLab = (function () {
         bodyHtml = `
           <div class="q-top-flex">
             <span class="q-tag">${escHtml(it.title)}</span>
-            <button class="btn-voice-chip" data-cog="speak-cn" data-text="${escHtml(it.prompt)}">🔊 听任务</button>
+            <button class="btn-voice-chip" data-cog="speak-cn" data-text="仔细看看标价上的元、角、分，把对应数量的硬币放进收银盘，没有 1 角记得写 0 占位哦！">🔊 听任务</button>
           </div>
           <div class="q-text q-gb-body" style="font-size:17px;">${escHtml(it.prompt)}</div>
           <div class="sim-stage-box">
