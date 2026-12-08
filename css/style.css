@@ -2043,9 +2043,139 @@ html, body {
   margin-bottom: 12px;
 }
 
-.bubble-compare-box {
-  margin-bottom: 14px;
+.bubble-topic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px 5px 6px;
 }
+
+.pill-mini-art {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pill-mini-art svg { width: 22px; height: 22px; display: block; }
+
+/* 绘本贴图 × 动态五感泡泡舞台 */
+.bubble-theater {
+  padding: 13px;
+  margin-bottom: 14px;
+  background: linear-gradient(155deg, var(--warm-paper) 0%, var(--panel) 100%);
+  border: 1.5px solid var(--ink);
+  box-shadow: 0 3px 0 rgba(36, 30, 28, 0.14), var(--shadow-card);
+  transition: background 240ms ease;
+}
+
+.bubble-theater.is-full {
+  background: linear-gradient(155deg, var(--wash-yellow) 0%, var(--warm-paper) 42%, var(--panel) 100%);
+}
+
+.bubble-theater-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 11px;
+}
+
+.bubble-hero-sticker {
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+  padding: 6px;
+  background: var(--panel);
+  border: 1.5px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 var(--line-strong);
+  transition: transform 280ms var(--ease-out-quint);
+}
+
+.bubble-hero-sticker svg {
+  width: 64px;
+  height: 64px;
+  display: block;
+  filter: drop-shadow(0 3px 4px rgba(36, 30, 28, 0.14));
+}
+
+.bubble-hero-sticker.is-happy {
+  transform: rotate(-3deg) scale(1.04);
+  background: var(--warm-paper);
+}
+
+.bubble-theater-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.bubble-theater-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--trad-red);
+  letter-spacing: 0.03em;
+}
+
+.bubble-theater-title {
+  font-family: var(--font-title);
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ink);
+  margin: 1px 0 8px;
+}
+
+.bubble-orb-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.sense-orb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+  border: 1px dashed var(--line-strong);
+  background: rgba(255, 255, 255, 0.55);
+  opacity: 0.6;
+  transition: transform 240ms var(--ease-out-quint), opacity 200ms ease, background 200ms ease, border-color 200ms ease;
+}
+
+.sense-orb.is-lit {
+  opacity: 1;
+  border-style: solid;
+  border-color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.sense-orb.is-lit.orb-blue  { background: var(--wash-blue); }
+.sense-orb.is-lit.orb-green { background: var(--wash-green); }
+.sense-orb.is-lit.orb-red   { background: var(--wash-red); }
+
+.sense-orb-ic { width: 22px; height: 22px; display: inline-flex; }
+.sense-orb-ic svg { width: 22px; height: 22px; display: block; }
+
+.sense-orb-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.bubble-step-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-sense-ic { width: 20px; height: 20px; display: inline-flex; flex-shrink: 0; }
+.step-sense-ic svg { width: 20px; height: 20px; display: block; }
 
 .bubble-boring-row {
   display: flex;
@@ -2216,7 +2346,7 @@ html, body {
   margin-top: 2px;
 }
 
-/* 8 篇单元习作色卡目录 */
+/* 8 篇单元习作绘本贴图色卡目录 */
 .prompt-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2226,54 +2356,100 @@ html, body {
 .prompt-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
+  padding: 0;
   background: var(--panel);
   border: 1px solid var(--line-strong);
-  border-top: 4px solid var(--trad-red);
   text-align: left;
   cursor: pointer;
   color: var(--ink);
   box-shadow: var(--shadow-card);
+  overflow: hidden;
 }
 
-.prompt-card:nth-child(2n) { border-top-color: var(--trad-blue); }
-.prompt-card:nth-child(3n) { border-top-color: var(--trad-green); }
-
-.prompt-card-top {
+.prompt-card-band {
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.prompt-card-band.tone-cn   { background: var(--wash-red); }
+.prompt-card-band.tone-math { background: var(--wash-blue); }
+.prompt-card-band.tone-eng  { background: var(--wash-green); }
+.prompt-card-band.tone-gold { background: var(--wash-yellow); }
+
+.prompt-band-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 .prompt-unit-no {
   font-family: var(--font-title);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 900;
+  line-height: 1;
   color: var(--ink);
 }
 
 .prompt-unit-tag {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 1px 6px;
-  background: var(--panel-soft);
   color: var(--ink-soft);
+}
+
+.prompt-card-art {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.prompt-card-art svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
+
+.prompt-card-body {
+  padding: 10px 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .prompt-card-title {
   font-family: var(--font-title);
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 900;
   color: var(--ink);
   line-height: 1.3;
+}
+
+.prompt-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
 }
 
 .prompt-card-sub {
   font-size: 11.5px;
   color: var(--muted);
 }
+
+.wr-subbar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wr-subbar-art { width: 28px; height: 28px; display: inline-flex; flex-shrink: 0; }
+.wr-subbar-art svg { width: 28px; height: 28px; display: block; }
 
 /* 4 步搭建与 300 字充能进度条 */
 .wr-subbar {
@@ -2673,6 +2849,19 @@ html, body {
 :root[data-theme="dark"] .manuscript-meta-top {
   color: #e49aa2;
 }
+:root[data-theme="dark"] .bubble-theater {
+  background: linear-gradient(155deg, var(--panel-soft) 0%, var(--panel) 100%);
+}
+:root[data-theme="dark"] .bubble-theater.is-full {
+  background: linear-gradient(155deg, rgba(212, 168, 72, 0.22) 0%, var(--panel-soft) 46%, var(--panel) 100%);
+}
+:root[data-theme="dark"] .sense-orb {
+  background: rgba(255, 255, 255, 0.06);
+}
+:root[data-theme="dark"] .prompt-card-band.tone-cn   { background: rgba(175, 86, 98, 0.28); }
+:root[data-theme="dark"] .prompt-card-band.tone-math { background: rgba(90, 131, 150, 0.28); }
+:root[data-theme="dark"] .prompt-card-band.tone-eng  { background: rgba(88, 138, 108, 0.28); }
+:root[data-theme="dark"] .prompt-card-band.tone-gold { background: rgba(196, 154, 62, 0.28); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

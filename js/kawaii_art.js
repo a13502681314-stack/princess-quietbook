@@ -350,6 +350,165 @@ window.KawaiiArt = (function () {
     <path d="M42 36l1.3 3.2 3.2 1.3-3.2 1.3L42 45l-1.3-3.2-3.2-1.3 3.2-1.3L42 36Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>
   </svg>`;
 
+  // 6c. 作文魔法屋专属可爱绘本贴图（12 组「句子吹泡泡」+ 8 篇单元习作，统一 1.8px 暖墨线稿）
+  const WRITING_ART = {
+    // 12 组句子吹泡泡贴图
+    wb1: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M35 8l4 11" stroke="#91323D" stroke-width="3" stroke-linecap="round"/>
+      <path d="M19 21h26l-3 31H22l-3-31Z" fill="#F7E3C6" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M20.5 33h23l-1.8 19H22.3l-1.8-19Z" fill="#E9C396"/>
+      <path d="M16 21c0-4 6-6 16-6s16 2 16 6H16Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="27" cy="46" r="2.7" fill="#4A3022"/><circle cx="34" cy="48" r="2.7" fill="#4A3022"/><circle cx="38" cy="43" r="2.4" fill="#4A3022"/><circle cx="30" cy="41" r="2.2" fill="#4A3022"/>
+      <circle cx="27.5" cy="30" r="1.7" fill="${INK}"/><circle cx="36.5" cy="30" r="1.7" fill="${INK}"/>
+      <ellipse cx="24" cy="32.5" rx="2.3" ry="1.3" fill="#E89AA4" opacity="0.8"/><ellipse cx="40" cy="32.5" rx="2.3" ry="1.3" fill="#E89AA4" opacity="0.8"/>
+      <path d="M30 33.5c1.2 1.3 2.8 1.3 4 0" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+    wb2: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M19 30h26l-3 22H22l-3-22Z" fill="#F3DCE0" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M20.5 38h23" stroke="#FFFDF8" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M23 30c0-5.5 4-10 9-10s9 4.5 9 10" fill="#F0B556" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M16 30c0-4 3-7.5 6.8-7.5 2.4 0 4.5 1.4 5.4 3.4" fill="#F8DF72" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M35.8 25.8c1-2.2 3.2-3.8 5.8-3.8 3.6 0 6.4 3 6.4 8" fill="#F0B556" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M26 14c1.2-2.2 0-4.2 1-6M34 12c1.2-2.2 0-4.2 1-6" stroke="#C89E68" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="28" cy="45" r="1.5" fill="${INK}"/><circle cx="36" cy="45" r="1.5" fill="${INK}"/>
+      <path d="M30.5 47.5c1 1 2 1 3 0" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`,
+    wb3: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M18 30L14 14l14 8Z" fill="#F5DEC0" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M46 30l4-16-14 8Z" fill="#F5DEC0" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M18 24l-1.5-5.5 5.5 3.5" fill="#F2D2D6"/><path d="M46 24l1.5-5.5-5.5 3.5" fill="#F2D2D6"/>
+      <ellipse cx="32" cy="39" rx="19" ry="16" fill="#FFF7E4" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M28 24v4M32 23v5M36 24v4" stroke="#E2A453" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="25" cy="37.5" r="2.2" fill="${INK}"/><circle cx="39" cy="37.5" r="2.2" fill="${INK}"/>
+      <ellipse cx="20.5" cy="41.5" rx="2.8" ry="1.6" fill="#E89AA4" opacity="0.8"/><ellipse cx="43.5" cy="41.5" rx="2.8" ry="1.6" fill="#E89AA4" opacity="0.8"/>
+      <path d="M30 41.5h4l-2 2-2-2Z" fill="#E89AA4"/><path d="M28.5 45c1.5 1.5 2.5 1 3.5-.5 1 1.5 2 2 3.5.5" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+    wb4: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M32 54V36" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M32 38C16 36 10 24 14 14c7 3 13 3 18-3 5 6 11 6 18 3 4 10-2 22-18 24Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M32 38V17M32 36L21 20M32 36l11-16" stroke="#C8922A" stroke-width="1.4" stroke-linecap="round"/>
+      <circle cx="50" cy="42" r="4" fill="#F3DCE0" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="15" cy="45" r="3" fill="#DCEBD5" stroke="${INK}" stroke-width="1.3"/>
+    </svg>`,
+    wb5: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M32 10v4" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M12 34a20 20 0 0 1 40 0c-5-3-10-3-13.5 0-4.2-3-8.8-3-13 0-3.5-3-8.5-3-13.5 0Z" fill="#DDE8EC" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M24 34c0-10 3.5-18 8-20 4.5 2 8 10 8 20" stroke="${INK}" stroke-width="1.4" stroke-opacity="0.5"/>
+      <path d="M32 34v16c0 3-4.5 3.5-5.5 1" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M18 44l-2 4M46 43l-2 4M26 48l-1.5 3.5" stroke="#5A8396" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="42" cy="54" rx="10" ry="3" fill="#DDE8EC" stroke="#5A8396" stroke-width="1.3"/>
+    </svg>`,
+    wb6: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="8" y="42" width="48" height="12" fill="#F3DCE0" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M12 48h40" stroke="#FFFDF8" stroke-width="1.8" stroke-dasharray="5 4"/>
+      <path d="M22 38l8-18h14l-3 10h6l-8 10H22Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M12 24h9M10 30h7" stroke="#5A8396" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="46" cy="17" r="4.5" fill="#DCEBD5" stroke="${INK}" stroke-width="1.6"/>
+    </svg>`,
+    wb7: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M32 52C16 41 11 30 15 21c3.2-7 12-7.5 17-1 5-6.5 13.8-6 17 1 4 9-1 20-17 31Z" fill="#F3DCE0" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <circle cx="25.5" cy="30" r="1.9" fill="${INK}"/><circle cx="38.5" cy="30" r="1.9" fill="${INK}"/>
+      <path d="M28 35c2 2.2 6 2.2 8 0" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+      <ellipse cx="21.5" cy="33.5" rx="2.5" ry="1.4" fill="#E48894" opacity="0.8"/><ellipse cx="42.5" cy="33.5" rx="2.5" ry="1.4" fill="#E48894" opacity="0.8"/>
+      <path d="M48 12l1.5 3.5L53 17l-3.5 1.5L48 22l-1.5-3.5L43 17l3.5-1.5L48 12Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.3"/>
+    </svg>`,
+    wb8: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="14" y="10" width="32" height="42" fill="#FFFDF8" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M21 24h18M21 31h14M21 38h16" stroke="#C8BEB2" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M22 17c2-2 5 0 3 3-1 1.5-3 2-3 2h5M31 15c-2.5 0-3.5 3.5-1 5.5 2 1.5 4.5 0 3.5-2-.8-1.5-3-1-3.5 0" stroke="#91323D" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M46 34l2.4 5.5 6 .6-4.5 4 1.3 5.9L46 47l-5.2 3 1.3-5.9-4.5-4 6-.6L46 34Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+    </svg>`,
+    wb9: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="14" y="32" width="36" height="20" fill="#F3DCE0" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M14 35c5 5 10 5 15 0 5 5 10 5 15 0 2 2 4 3 6 2v-7H14v5Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M32 13c-5.5 0-7 8 0 14 7-6 5.5-14 0-14Z" fill="#D95360" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M28 14c2-3 6-3 8 0" stroke="#2D6A4F" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="16" y1="43" x2="48" y2="43" stroke="#E48894" stroke-width="2.5" stroke-dasharray="5 3"/>
+    </svg>`,
+    wb10: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <ellipse cx="22" cy="40" rx="6.5" ry="5.5" fill="#4A3A34" stroke="${INK}" stroke-width="1.7"/>
+      <ellipse cx="33" cy="39" rx="5.5" ry="4.8" fill="#4A3A34" stroke="${INK}" stroke-width="1.7"/>
+      <circle cx="43" cy="36" r="5.5" fill="#4A3A34" stroke="${INK}" stroke-width="1.7"/>
+      <circle cx="44.8" cy="34.8" r="1.2" fill="#FFFDF8"/>
+      <path d="M45 31l4-5M47 33l5-3" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M22 45l-3 6M33 44v7M41 42l3 6" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M18 27c2-7 13-9 20-3 4 3 4 8-2 9-6 1-14 1-18-6Z" fill="#DCEBD5" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>`,
+    wb11: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="10" y="10" width="44" height="44" fill="#DDE8EC" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M10 40c12-4 28-4 44 0v14H10V40Z" fill="#DCEBD5" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M27 17a10 10 0 1 0 11 14 8 8 0 1 1-11-14Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.7" stroke-linejoin="round"/>
+      <circle cx="43" cy="22" r="2.2" fill="#F8DF72"/><circle cx="46" cy="32" r="2.8" fill="#F8DF72" stroke="${INK}" stroke-width="1.2"/>
+      <circle cx="20" cy="34" r="2.3" fill="#F8DF72" stroke="${INK}" stroke-width="1.2"/>
+    </svg>`,
+    wb12: `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <rect x="12" y="22" width="38" height="28" fill="#F3DCE0" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M12 31h38" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M20 22l4-10h7l-2 10M35 22l5-12 6 3-4 9" fill="#F8DF72" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="31" cy="40" r="4.5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.6"/>
+      <circle cx="29.6" cy="39.6" r="1" fill="${INK}"/><circle cx="32.4" cy="39.6" r="1" fill="${INK}"/>
+    </svg>`,
+
+    // 8 篇三上单元习作专属小贴图
+    wp1: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <circle cx="28" cy="30" r="14" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M15 26c1-8 7-12 13-12s12 4 13 12c-4-3-8-4-13-4s-9 1-13 4Z" fill="#5A453C" stroke="${INK}" stroke-width="1.6"/>
+      <path d="M28 14l-6-4-1 6 7-2Zm0 0l6-4 1 6-7-2Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="23" cy="30" r="1.8" fill="${INK}"/><circle cx="33" cy="30" r="1.8" fill="${INK}"/>
+      <ellipse cx="19.5" cy="33" rx="2.3" ry="1.3" fill="#E89AA4" opacity="0.8"/><ellipse cx="36.5" cy="33" rx="2.3" ry="1.3" fill="#E89AA4" opacity="0.8"/>
+      <path d="M25.5 34.5c1.5 1.6 3.5 1.6 5 0" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`,
+    wp2: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <rect x="11" y="13" width="34" height="32" fill="#FFFDF8" stroke="${INK}" stroke-width="1.8"/>
+      <rect x="11" y="13" width="34" height="9" fill="#DDE8EC" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M19 9v7M37 9v7" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="22" cy="32" r="4.5" fill="#F8DF72" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M30 29h10M30 34h8M30 39h10" stroke="#5A8396" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`,
+    wp3: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <rect x="13" y="29" width="30" height="17" fill="#DCEBD5" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M13 32c5 4 10 4 15 0 5 4 10 4 15 0v-5H13v5Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <rect x="26" y="17" width="4" height="10" fill="#F3DCE0" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M28 10c2.2 2.5 2.2 5 0 6.5-2.2-1.5-2.2-4 0-6.5Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.4"/>
+    </svg>`,
+    wp4: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <path d="M14 42h28l-2-18-6 6-6-10-6 10-6-6-2 18Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="28" cy="17" r="2.8" fill="#E89AA4" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="14" cy="22" r="2.2" fill="#DDE8EC" stroke="${INK}" stroke-width="1.4"/>
+      <circle cx="42" cy="22" r="2.2" fill="#DCEBD5" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M21 36c3-3 11-3 14 0" stroke="#91323D" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>`,
+    wp5: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <circle cx="25" cy="25" r="12" fill="#FFFDF8" stroke="${INK}" stroke-width="1.9"/>
+      <path d="M34 34l10 10" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M25 18c-4.5 0-5.8 6.5 0 11.5 5.8-5 4.5-11.5 0-11.5Z" fill="#E89AA4" stroke="${INK}" stroke-width="1.5"/>
+      <path d="M22 19c1.5-2.5 4.5-2.5 6 0" stroke="#2D6A4F" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`,
+    wp6: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <rect x="9" y="12" width="38" height="32" fill="#DDE8EC" stroke="${INK}" stroke-width="1.8"/>
+      <path d="M9 36l11-11 9 8 8-10 10 13v8H9v-8Z" fill="#DCEBD5" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <circle cx="38" cy="20" r="4.5" fill="#F8DF72" stroke="${INK}" stroke-width="1.5"/>
+    </svg>`,
+    wp7: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <path d="M28 11c-7.5 0-13 5.5-13 12.5 0 4.5 2.5 8 5.5 10.5V39h15v-5c3-2.5 5.5-6 5.5-10.5C41 16.5 35.5 11 28 11Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <rect x="22" y="39" width="12" height="5" fill="#FFFDF8" stroke="${INK}" stroke-width="1.7"/>
+      <path d="M24 25l4 4 5-6" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+    wp8: `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
+      <path d="M18 14h20v11c0 6.5-4.5 10.5-10 10.5S18 31.5 18 25V14Z" fill="#F8DF72" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M18 18h-5c0 6 2.5 8.5 5.5 8.5M38 18h5c0 6-2.5 8.5-5.5 8.5" stroke="${INK}" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M28 35.5V43M20 43h16" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M28 18l1.6 3.5 3.8.4-2.8 2.6.8 3.7L28 26.4l-3.4 1.8.8-3.7-2.8-2.6 3.8-.4L28 18Z" fill="#FFFDF8" stroke="${INK}" stroke-width="1.2"/>
+    </svg>`
+  };
+
+  // 6d. 五感吹泡泡 3 枚步骤贴图小徽章（眼睛看 / 动作声音 / 味道心情）
+  const SENSE_ICONS = [
+    `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M3.5 14C6.5 8.5 10.5 6.5 14 6.5s7.5 2 10.5 7.5c-3 5.5-7 7.5-10.5 7.5S6.5 19.5 3.5 14Z" fill="#DDE8EC" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="14" cy="14" r="3.5" fill="#F8DF72" stroke="${INK}" stroke-width="1.5"/><circle cx="14" cy="14" r="1.4" fill="${INK}"/></svg>`,
+    `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="11" cy="18" r="4" fill="#DCEBD5" stroke="${INK}" stroke-width="1.6"/><path d="M15 18V7l8-2v9" stroke="${INK}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20" cy="15.5" r="3" fill="#F8DF72" stroke="${INK}" stroke-width="1.5"/></svg>`,
+    `<svg viewBox="0 0 28 28" fill="none" aria-hidden="true"><path d="M14 23C7.5 18.2 5 13.5 6.8 9.6c1.5-3.2 5.4-3.4 7.2-.4 1.8-3 5.7-2.8 7.2.4 1.8 3.9-.7 8.6-7.2 13.4Z" fill="#F3DCE0" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="10.5" cy="11.5" r="1.4" fill="#FFFDF8"/></svg>`
+  ];
+
   // 7. 兑换券手绘绘本插画（奶茶 / 炸鸡 / 实体安静书 / 通用礼盒）
   function voucherIllustration(emoji) {
     if (emoji === "🧋") {
@@ -467,6 +626,8 @@ window.KawaiiArt = (function () {
     questMascot: (id) => QUEST_MASCOTS[id] || QUEST_MASCOTS.q1,
     giftBox: () => GIFT_BOX,
     writingBannerArt: () => WRITING_BANNER_ART,
+    writingSceneArt: (id) => WRITING_ART[id] || WRITING_BANNER_ART,
+    senseIcon: (idx) => SENSE_ICONS[idx] || SENSE_ICONS[0],
     flowerStamp,
     navIcon: (k) => NAV_ICONS[k] || "",
     labIcon: (k) => LAB_ICONS[k] || LAB_ICONS.spark,

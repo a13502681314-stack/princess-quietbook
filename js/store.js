@@ -327,8 +327,15 @@ window.AppStore = (function () {
     state.bubbleRewards[key] = list;
     state.stars += 2;
     state.totalStarsEarned += 2;
+    // 同步拆开 1 张未拥有的安静书矢量手绘贴纸
+    const locked = (window.APP_DATA.stickers || []).filter(s => !state.unlockedStickers[s.id]);
+    let newSticker = null;
+    if (locked.length > 0) {
+      newSticker = locked[Math.floor(Math.random() * locked.length)];
+      state.unlockedStickers[newSticker.id] = true;
+    }
     save();
-    return { rewarded: true, stars: 2, countToday: list.length };
+    return { rewarded: true, stars: 2, countToday: list.length, newSticker };
   }
 
   function exportBackupCode() {

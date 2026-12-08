@@ -382,7 +382,10 @@ window.AppUI = (function () {
     if (wrHomeBtn) {
       wrHomeBtn.onclick = () => {
         window.AppSound.playClick();
-        window.AppWriting.open("prompts", () => renderCurrentView());
+        window.AppWriting.open("prompts", (gotoTab) => {
+          if (gotoTab) switchTab(gotoTab);
+          else renderCurrentView();
+        });
       };
     }
 
@@ -415,10 +418,16 @@ window.AppUI = (function () {
           window.AppGames.openEnglishCardsModal();
         } else if (tile.action === "writing_prompts") {
           window.AppSound.playClick();
-          window.AppWriting.open("prompts", () => renderCurrentView(), pickedUnit);
+          window.AppWriting.open("prompts", (gotoTab) => {
+            if (gotoTab) switchTab(gotoTab);
+            else renderCurrentView();
+          }, pickedUnit);
         } else if (tile.action === "writing_bubbles") {
           window.AppSound.playClick();
-          window.AppWriting.open("bubbles", () => renderCurrentView());
+          window.AppWriting.open("bubbles", (gotoTab) => {
+            if (gotoTab) switchTab(gotoTab);
+            else renderCurrentView();
+          });
         } else if (tile.mode) {
           const opts = {};
           if (tile.kind) opts.kind = tile.kind;

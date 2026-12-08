@@ -52,13 +52,42 @@ window.AppWriting = (function () {
     return el;
   }
 
-  function close() {
+  function close(gotoTab) {
     window.AppSound.stopSpeech();
     const el = document.getElementById("writing-overlay");
     if (el) el.remove();
     activePrompt = null;
     viewingEssayId = null;
-    if (onCloseCallback) onCloseCallback();
+    if (onCloseCallback) onCloseCallback(gotoTab || null);
+  }
+
+  function openStickerRevealModal(titleText, starsEarned, newSticker) {
+    window.AppUI.openModal(`
+      <div style="text-align:center;">
+        <div style="font-family:var(--font-title);font-size:19px;font-weight:900;color:var(--ink);margin-bottom:4px;">${escHtml(titleText)}</div>
+        <div style="font-size:13px;font-weight:800;color:var(--trad-red);margin-bottom:10px;">获得 +${starsEarned} 颗星星 ★</div>
+        ${newSticker ? `
+          <div class="blindbox-reveal">
+            <div style="font-size:12.5px;font-weight:800;color:var(--trad-red);">拆开盲盒！获得全新安静书手绘贴纸</div>
+            ${newSticker.svg}
+            <div style="font-family:var(--font-title);font-size:16px;font-weight:900;color:var(--ink);">「${escHtml(newSticker.name)}」</div>
+            <div style="font-size:11.5px;color:var(--muted);">已自动贴进安静书展页里啦</div>
+          </div>
+        ` : `
+          <div class="hint-box good" style="text-align:center;margin-bottom:12px;">全部 28 张安静书贴纸已集齐，真厉害！</div>
+        `}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+          <button class="btn btn-soft" id="wr-reveal-stay">继续玩魔法屋</button>
+          <button class="btn btn-gold foil-shimmer" id="wr-reveal-book">去安静书看看 →</button>
+        </div>
+      </div>
+    `, (modalEl) => {
+      modalEl.querySelector("#wr-reveal-stay").onclick = window.AppUI.closeModal;
+      modalEl.querySelector("#wr-reveal-book").onclick = () => {
+        window.AppUI.closeModal();
+        close("book");
+      };
+    });
   }
 
   function open(initialTab, onClose, initialUnit) {
@@ -134,7 +163,7 @@ window.AppWriting = (function () {
     bindEvents(overlay);
   }
 
-  // ---- 玩法 A：句子吹泡泡（五感扩句积木） ----
+  // ---- 玩法 A：句子吹泡泡（绘本贴图 × 可视化五感泡泡舞台） ----
   function renderBubblesView() {
     const list = window.APP_DATA.writingBubbles || [];
     const cur = list[bubbleIdx] || list[0];
@@ -149,21 +178,46 @@ window.AppWriting = (function () {
     const st = window.AppStore.getState();
     const todayDone = (st.bubbleRewards && st.bubbleRewards[todayKey]) || [];
     const alreadyClaimed = todayDone.includes(cur.id);
+    const senseNames = ["眼睛看", "动与声", "味与心"];
+    const senseTones = ["orb-blue", "orb-green", "orb-red"];
 
     return `
       <div class="writing-intro-strip">
-        <strong>每日 2 分钟小魔法：</strong>点下面 3 步画面积木，把一句干瘪的流水账“吹”成 80+ 字高分段落！
+        <strong>每日 2 分钟绘本吹泡泡：</strong>点下面 3 步五感积木，吹亮 3 个魔法泡泡把短句变成 80+ 字画面段，吹满还能拆安静书贴纸盲盒！
       </div>
 
       <div class="unit-pills writing-topic-pills">
         ${list.map((b, i) => `
-          <button class="unit-pill ${i === bubbleIdx ? "active" : ""}" data-wb-idx="${i}">
-            ${escHtml(b.title)}${todayDone.includes(b.id) ? " ✓" : ""}
+          <button class="unit-pill bubble-topic-pill ${i === bubbleIdx ? "active" : ""}" data-wb-idx="${i}">
+            <span class="pill-mini-art">${window.KawaiiArt.writingSceneArt(b.id)}</span>
+            <span>${escHtml(b.title)}${todayDone.includes(b.id) ? " ✓" : ""}</span>
           </button>
         `).join("")}
       </div>
 
-      <div class="bubble-compare-box">
+      <!-- 绘本主题贴图 × 3 枚动态膨胀五感泡泡舞台 -->
+      <div class="bubble-theater ${allPicked ? "is-full" : ""}" data-lit="${pickedCount}">
+        <div class="bubble-theater-top">
+          <div class="bubble-hero-sticker ${allPicked ? "is-happy" : ""}">
+            ${window.KawaiiArt.writingSceneArt(cur.id)}
+          </div>
+          <div class="bubble-theater-meta">
+            <div class="bubble-theater-kicker">${escHtml(cur.tag)} · 绘本贴图舞台</div>
+            <div class="bubble-theater-title">${escHtml(cur.title)}</div>
+            <div class="bubble-orb-row">
+              ${cur.steps.map((_, idx) => {
+                const lit = bubblePicks[idx] !== null;
+                return `
+                  <div class="sense-orb ${senseTones[idx]} ${lit ? "is-lit" : ""}">
+                    <span class="sense-orb-ic">${window.KawaiiArt.senseIcon(idx)}</span>
+                    <span class="sense-orb-lbl">${senseNames[idx]}</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        </div>
+
         <div class="bubble-boring-row">
           <span class="bubble-badge-muted">原句 · ${boringLen} 字</span>
           <span class="bubble-boring-text">${escHtml(cur.boring)}</span>
@@ -171,20 +225,20 @@ window.AppWriting = (function () {
 
         <div class="bubble-result-card ${allPicked ? "is-full" : ""}">
           <div class="bubble-result-head">
-            <span class="bubble-badge-gold">魔法放大后</span>
-            <span class="bubble-len-num">${nowLen} 字 ${combined ? `(涨了 +${Math.max(0, nowLen - boringLen)} 字)` : "· 点下方卡片开始吹泡泡"}</span>
+            <span class="bubble-badge-gold">${allPicked ? "泡泡吹满啦 ★" : `已点亮 ${pickedCount} / 3 个泡泡`}</span>
+            <span class="bubble-len-num">${nowLen} 字 ${combined ? `(涨了 +${Math.max(0, nowLen - boringLen)} 字)` : "· 点下方卡片吹泡泡"}</span>
           </div>
           <div class="bubble-result-text">
             ${combined
               ? pickedTexts.map((t, idx) => t ? `<span class="bubble-seg seg-${idx}">${escHtml(t)}</span>` : "").join("")
-              : `<span class="bubble-placeholder">点选下面的「眼睛看 / 动作声音 / 味道心情」积木卡，看着句子变长变美吧！</span>`}
+              : `<span class="bubble-placeholder">点选下面的「眼睛看 / 动与声 / 味与心」积木卡，看着 3 个魔法泡泡一个个亮起来！</span>`}
           </div>
           ${combined ? `
             <div class="bubble-result-actions">
-              <button class="btn btn-soft btn-sm" id="wb-speak-compare">🔊 朗读对比听听看</button>
-              ${allPicked && !alreadyClaimed ? `<button class="btn btn-gold btn-sm foil-shimmer" id="wb-claim-star">领 +2 颗星 ★</button>` : ""}
-              ${allPicked && alreadyClaimed ? `<span class="state-stamp done">今日已领星</span>` : ""}
-              <button class="btn btn-soft btn-sm" id="wb-next-topic">换下一题 →</button>
+              <button class="btn btn-soft btn-sm" id="wb-speak-compare">🔊 朗读对比</button>
+              ${allPicked && !alreadyClaimed ? `<button class="btn btn-gold btn-sm foil-shimmer" id="wb-claim-star">拆贴纸盲盒 +2 ★</button>` : ""}
+              ${allPicked && alreadyClaimed ? `<span class="state-stamp done">今日已领奖</span>` : ""}
+              <button class="btn btn-soft btn-sm" id="wb-next-topic">换下一张贴图 →</button>
             </div>
           ` : ""}
         </div>
@@ -194,8 +248,11 @@ window.AppWriting = (function () {
         ${cur.steps.map((step, sIdx) => `
           <div class="bubble-step-block">
             <div class="bubble-step-title">
-              <span>${escHtml(step.label)}</span>
-              ${bubblePicks[sIdx] !== null ? `<span class="state-stamp done">已选</span>` : `<span class="bubble-step-hint">点选 1 张</span>`}
+              <span class="bubble-step-head-left">
+                <span class="step-sense-ic">${window.KawaiiArt.senseIcon(sIdx)}</span>
+                <span>${escHtml(step.label)}</span>
+              </span>
+              ${bubblePicks[sIdx] !== null ? `<span class="state-stamp done">泡泡已亮</span>` : `<span class="bubble-step-hint">点选 1 张</span>`}
             </div>
             <div class="writing-card-stack">
               ${step.cards.map((c, cIdx) => `
@@ -211,26 +268,35 @@ window.AppWriting = (function () {
     `;
   }
 
-  // ---- 玩法 B-1：8 篇三上单元习作目录 ----
+  // ---- 玩法 B-1：8 篇三上单元习作绘本贴图目录 ----
   function renderPromptCatalogView(essays) {
     const prompts = window.APP_DATA.writingPrompts || [];
+    const bandTones = ["tone-cn", "tone-math", "tone-eng", "tone-gold"];
     return `
       <div class="writing-intro-strip">
-        <strong>零空白恐惧：</strong>严格同步 2024 三上语文全部 8 篇习作。点选 4 步灵感积木，<strong>3 分钟稳出 300+ 字宣纸佳作</strong>，还能改成自己的话！
+        <strong>零空白恐惧：</strong>严格同步 2024 三上语文全部 8 篇习作。每单元配专属绘本插图与 4 步灵感积木，<strong>3 分钟稳出 300+ 字宣纸佳作</strong>！
       </div>
 
       <div class="prompt-grid">
-        ${prompts.map(p => {
+        ${prompts.map((p, idx) => {
           const doneCount = essays.filter(e => e.promptId === p.id).length;
+          const tone = bandTones[idx % bandTones.length];
           return `
             <button class="prompt-card craft-tilt" data-open-prompt="${p.id}">
-              <div class="prompt-card-top">
-                <span class="prompt-unit-no">0${p.unit}</span>
-                <span class="prompt-unit-tag">第 ${p.unit} 单元</span>
-                ${doneCount > 0 ? `<span class="state-stamp done">写过 ${doneCount} 篇</span>` : ""}
+              <div class="prompt-card-band ${tone}">
+                <div class="prompt-band-meta">
+                  <span class="prompt-unit-no">0${p.unit}</span>
+                  <span class="prompt-unit-tag">第 ${p.unit} 单元</span>
+                </div>
+                <span class="prompt-card-art">${window.KawaiiArt.writingSceneArt(p.id)}</span>
               </div>
-              <div class="prompt-card-title">${escHtml(p.title)}</div>
-              <div class="prompt-card-sub">${escHtml(p.unitTag.split("·")[1] || p.unitTag)}</div>
+              <div class="prompt-card-body">
+                <div class="prompt-card-title">${escHtml(p.title)}</div>
+                <div class="prompt-card-foot">
+                  <span class="prompt-card-sub">${escHtml(p.unitTag.split("·")[1] || p.unitTag)}</span>
+                  ${doneCount > 0 ? `<span class="state-stamp done">${doneCount}篇</span>` : ""}
+                </div>
+              </div>
             </button>
           `;
         }).join("")}
@@ -257,7 +323,10 @@ window.AppWriting = (function () {
     return `
       <div class="wr-subbar">
         <button class="btn btn-soft btn-sm" id="wr-back-catalog">← 换单元习作</button>
-        <span class="wr-subbar-title">第 ${p.unit} 单元 ·《${escHtml(p.title)}》</span>
+        <div class="wr-subbar-badge">
+          <span class="wr-subbar-art">${window.KawaiiArt.writingSceneArt(p.id)}</span>
+          <span class="wr-subbar-title">第 ${p.unit} 单元 ·《${escHtml(p.title)}》</span>
+        </div>
       </div>
 
       <!-- 实时 300 字充能能量条 -->
@@ -538,11 +607,12 @@ window.AppWriting = (function () {
         const res = window.AppStore.claimBubbleReward(cur.id);
         if (res.rewarded) {
           window.AppSound.playCelebrate();
-          window.AppUI.toast(`吹泡泡大成功！获得 +${res.stars} 颗星星 ★`);
+          render();
+          openStickerRevealModal("句子吹泡泡大成功！", res.stars, res.newSticker);
         } else if (res.reason === "limit") {
-          window.AppUI.toast("今天吹泡泡领星已满 3 次啦，真爱学习！明天继续领哦");
+          window.AppUI.toast("今天吹泡泡盲盒已拆满 3 次啦，真爱学习！明天继续领哦");
+          render();
         }
-        render();
       };
     }
 
@@ -736,13 +806,12 @@ window.AppWriting = (function () {
         });
         savedEssayId = res.essay.id;
         window.AppSound.playStamp();
+        render();
         if (res.isNew) {
-          const stickerTip = res.reward && res.reward.newSticker ? `，并解锁新贴纸「${res.reward.newSticker.name}」` : "";
-          window.AppUI.toast(`宣纸佳作已收藏！奖 +${res.earned} 颗星${stickerTip}！`);
+          openStickerRevealModal("宣纸佳作已收入作文集！", res.earned, res.reward ? res.reward.newSticker : null);
         } else {
           window.AppUI.toast("作文修改已保存进作文集！");
         }
-        render();
       };
     }
 
